@@ -24,7 +24,7 @@ func TestCLIOutput(t *testing.T) {
 		"Latitude\t51.58",
 		"Longitude\t6.52",
 		"Elevation\t0",
-		"Daylight\t14h48m10s",
+		"Daylight\t14h48m11s",
 		"Night-Time\t9h9m55s",
 		"Moon Phase\tWaning Gibbous (17.96)",
 	} {

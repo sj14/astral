@@ -28,6 +28,47 @@ func TestLocalSolarDay(t *testing.T) {
 	}
 }
 
+func TestSkippedMidnight(t *testing.T) {
+	loc, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		year, day int
+		longitude float64
+		event     func(Observer, time.Time) (time.Time, error)
+		missing   error
+	}{
+		{2008, 19, -53, Observer.Moonrise, ErrNoMoonrise},
+		{2012, 21, -51, Observer.Moonset, ErrNoMoonset},
+	} {
+		date := time.Date(tc.year, 10, tc.day, 12, 0, 0, 0, loc)
+		day := localDay(date)
+		if day.Start.Hour() != 1 || day.Duration() != 23*time.Hour {
+			t.Fatalf("unexpected day: %+v", day)
+		}
+		at, err := tc.event(Observer{Latitude: -23, Longitude: tc.longitude}, date)
+		if err != tc.missing || !errors.Is(err, ErrNoEvent) || !at.IsZero() {
+			t.Errorf("%v: got %v, %v; want %v", date, at, err, tc.missing)
+		}
+	}
+}
+
+func TestPolarTransition(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Oslo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	date := time.Date(2026, 5, 17, 12, 0, 0, 0, loc)
+	o := Observer{Latitude: 69.65, Longitude: 18.96}
+	if _, err := o.Sunrise(date); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := o.Sunset(date); err != ErrNoEvent {
+		t.Errorf("sunset: got %v, want ErrNoEvent", err)
+	}
+}
+
 func TestSolarTargets(t *testing.T) {
 	date := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
 	o := Observer{Latitude: 78}
