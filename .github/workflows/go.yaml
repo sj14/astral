@@ -14,17 +14,17 @@ on:
 jobs:
   minimum:
     name: Test minimum Go version
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: false
+          cache-dependency-path: go.mod
       - run: go test ./...
   build:
     name: Test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: Check out code into the Go module directory
         uses: actions/checkout@v7
@@ -32,7 +32,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: stable
-          cache: false
+          cache-dependency-path: go.mod
       - name: Check module files
         run: go mod tidy -diff
       - name: Vet
