@@ -97,7 +97,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	sunrise, sunriseErr := astral.Sunrise(observer, t)
 	addEvent(sunrise, sunriseErr, aurora.BgIndex(214, " "), "Sunrise              Twilight End")
 
-	sunriseNextDay, sunriseNextDayErr := astral.Sunrise(observer, t.Add(24*time.Hour))
+	sunriseNextDay, sunriseNextDayErr := astral.Sunrise(observer, t.AddDate(0, 0, 1))
 	if sunriseNextDayErr != nil {
 		fmt.Fprintln(stderr, sunriseNextDayErr)
 	}
@@ -123,6 +123,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	midnight := astral.Midnight(observer, t)
 	addEvent(midnight, nil, aurora.BgBlack(" "), "Midnight")
+
+	moonrise, err := astral.Moonrise(observer, t)
+	addEvent(moonrise, err, aurora.BgGray(20, " "), "Moonrise")
+	moonset, err := astral.Moonset(observer, t)
+	addEvent(moonset, err, aurora.BgGray(12, " "), "Moonset")
 
 	moonPhase := astral.MoonPhase(t)
 	moonDesc, err := astral.MoonPhaseDescription(moonPhase)

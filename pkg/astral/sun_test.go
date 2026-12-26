@@ -706,3 +706,26 @@ func TestAdjustToObscuringFeature(t *testing.T) {
 		})
 	}
 }
+
+func TestTimeAtElevationLocalDate(t *testing.T) {
+	observer := Observer{Latitude: -33.87, Longitude: 151.21}
+	date := time.Date(2024, 4, 8, 0, 0, 0, 0, time.FixedZone("AEST", 10*3600))
+	apparent, err := TimeAtElevation(observer, 0, date, SunDirectionRising)
+	if err != nil {
+		t.Fatal(err)
+	}
+	geometric, err := TimeAtElevationWithRefraction(observer, 0, date, SunDirectionRising, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sameCalendarDay(apparent, date) || !sameCalendarDay(geometric, date) || !apparent.Before(geometric) {
+		t.Fatalf("apparent %v, geometric %v", apparent, geometric)
+	}
+	if h := Elevation(observer, geometric, false); h < -0.02 || h > 0.02 {
+		t.Errorf("geometric elevation = %v", h)
+	}
+	later, err := TimeAtElevationWithRefraction(observer, 0, date.Add(12*time.Hour), SunDirectionRising, true)
+	if err != nil || !later.Equal(apparent) {
+		t.Errorf("got %v, %v; want %v", later, err, apparent)
+	}
+}

@@ -5,9 +5,14 @@ import (
 	"time"
 )
 
-func julianday(date time.Time) float64 {
-	date = date.UTC()
-	// Calculate the Julian Day for the specified date//
+// JulianDay returns the Julian date of an instant, including the UTC day fraction.
+func JulianDay(at time.Time) float64 {
+	at = at.UTC()
+	return julianMidnight(at) + at.Sub(at.Truncate(24*time.Hour)).Hours()/24
+}
+
+// julianMidnight returns the Julian date at 00:00 UTC on the supplied calendar date.
+func julianMidnight(date time.Time) float64 {
 	var (
 		y = float64(date.Year())
 		m = float64(date.Month())

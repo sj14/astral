@@ -140,3 +140,10 @@ func TestCLIUnknownFlag(t *testing.T) {
 		t.Errorf("expected the flag error to be written exactly once, got:\n%s", stderr)
 	}
 }
+
+func TestCLIMissingMoonrise(t *testing.T) {
+	out, stderr, code := runCLI(t, "-lat", "51.48", "-long", "0", "-time", "2024-03-30T12:00:00Z")
+	if code != 0 || strings.Contains(out, "Moonrise") || !strings.Contains(out, "Moonset") || !strings.Contains(stderr, "no moonrise") {
+		t.Fatalf("exit %d: %s\n%s", code, out, stderr)
+	}
+}

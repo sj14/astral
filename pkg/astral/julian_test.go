@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestJulianday(t *testing.T) {
+func TestJulianMidnight(t *testing.T) {
 	type args struct {
 		date time.Time
 	}
@@ -36,7 +36,7 @@ func TestJulianday(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := julianday(tt.args.date)
+			got := julianMidnight(tt.args.date)
 			if tt.want != got {
 				t.FailNow()
 			}

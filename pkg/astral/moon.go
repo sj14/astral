@@ -20,9 +20,7 @@ func properAngle(value float64) float64 {
 // cyclic scale from 0 to 28 (exclusive). New moon is 0, first quarter is 7,
 // full moon is 14 and last quarter is 21.
 func MoonPhase(date time.Time) float64 {
-	date = date.UTC()
-	sinceMidnight := date.Sub(date.Truncate(24 * time.Hour))
-	jd := julianday(date) + sinceMidnight.Hours()/24
+	jd := JulianDay(date)
 	DT := math.Pow((jd-2382148), 2) / (41048480 * 86400)
 	T := (jd + DT - 2451545.0) / 36525
 	T2 := math.Pow(T, 2)

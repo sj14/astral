@@ -24,7 +24,19 @@ The `astral` package provides the means to calculate the following times of the 
 * ~~rahukaalam~~ TODO
 
 plus solar azimuth and elevation at a specific latitude/longitude.
-It can also calculate the moon phase for a specific date.
+`TimeAtElevation` includes atmospheric refraction by default. Use
+`TimeAtElevationWithRefraction` with `false` for geometric elevation.
+
+For the Moon, `Moonrise` and `Moonset` return the first crossing of the upper
+limb on the calendar date in the supplied `time.Time`'s location. They account
+for observer height and standard horizon refraction. Check `ErrNoMoonrise`
+and `ErrNoMoonset` when an event does not occur that day.
+
+`MoonAzimuth`, `MoonElevation`, `MoonZenith` and `MoonPhase` use the supplied
+instant. The angles describe the Moon's center as seen by the observer,
+including parallax and excluding atmospheric refraction. These are approximate
+calculations for modern dates. `JulianDay` and `MeanSiderealTime` are also
+available for astronomical calculations.
 
 ## CLI
 
