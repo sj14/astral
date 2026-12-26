@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/logrusorgru/aurora/v4"
-	"github.com/sj14/astral/pkg/astral"
+	"github.com/sj14/astral"
 )
 
 var (
