@@ -131,9 +131,6 @@ func TestDirection(t *testing.T) {
 	if err != nil || golden.Duration() <= 0 || !golden.End.Before(london.Noon(date)) {
 		t.Fatalf("zero direction: %+v, %v", golden, err)
 	}
-	if _, err := london.GoldenHour(date, 2); err == nil {
-		t.Fatal("accepted invalid direction")
-	}
 }
 
 func TestInvalidElevation(t *testing.T) {

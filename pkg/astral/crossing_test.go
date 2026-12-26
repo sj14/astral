@@ -16,9 +16,9 @@ func TestBriefCrossings(t *testing.T) {
 				return sign * (1 - x*x/100)
 			}
 			for _, direction := range []Direction{Rising, Setting} {
-				want := center.Add(10*time.Second)
+				want := center.Add(10 * time.Second)
 				if (direction == Rising) == (sign > 0) {
-					want = center.Add(-10*time.Second)
+					want = center.Add(-10 * time.Second)
 				}
 				got, err := findCrossing(span, direction, height)
 				if err != nil || !got.Equal(want) {

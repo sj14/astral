@@ -1,7 +1,7 @@
 package astral
 
 import (
-	"fmt"
+	"errors"
 	"math"
 	"time"
 )
@@ -83,9 +83,8 @@ func equationOfTime(jc float64) float64 {
 
 	y := obliquityFactor(jc)
 
-	sin2l0 := math.Sin(2.0 * radians(l0))
+	sin2l0, cos2l0 := math.Sincos(2.0 * radians(l0))
 	sinm := math.Sin(radians(m))
-	cos2l0 := math.Cos(2.0 * radians(l0))
 	sin4l0 := math.Sin(4.0 * radians(l0))
 	sin2m := math.Sin(2.0 * radians(m))
 
@@ -126,16 +125,33 @@ func refractionAtElevation(elevation float64) float64 {
 	return refractionCorrection
 }
 
+func (o Observer) solarComponents(at time.Time) (east, north, up float64) {
+	t := julianCentury(JulianDay(at))
+	minutes := at.Sub(at.Truncate(24 * time.Hour)).Minutes()
+	angle := normalizeDegrees((minutes+equationOfTime(t))/4+o.Longitude) - 180
+	return horizontalComponents(o.Latitude, radians(sunDeclination(t)), radians(angle))
+}
+
+func solarElevation(east, north, up float64, refraction Refraction) float64 {
+	elevation := degrees(math.Atan2(up, math.Hypot(east, north)))
+	if refraction == Apparent {
+		elevation += refractionAtElevation(elevation)
+	}
+	return elevation
+}
+
+func (o Observer) solarHeight(target float64, refraction Refraction) func(time.Time) float64 {
+	return func(at time.Time) float64 {
+		east, north, up := o.solarComponents(at)
+		return solarElevation(east, north, up, refraction) - target
+	}
+}
+
 func (o Observer) solarCrossing(date time.Time, elevation float64, direction Direction, refraction Refraction) (time.Time, error) {
 	if err := o.Validate(); err != nil {
 		return time.Time{}, err
 	}
-	if direction != Rising && direction != Setting {
-		return time.Time{}, fmt.Errorf("invalid direction: %d", direction)
-	}
-	return findCrossing(localDay(date), direction, func(at time.Time) float64 {
-		return o.SunPosition(at, refraction).Elevation - elevation
-	})
+	return findCrossing(localDay(date), direction, o.solarHeight(elevation, refraction))
 }
 
 func (o Observer) horizonCrossing(date time.Time, direction Direction) (time.Time, error) {
@@ -143,4 +159,40 @@ func (o Observer) horizonCrossing(date time.Time, direction Direction) (time.Tim
 	limb := horizonElevation - horizonDip(o.Elevation)
 	at, err := o.solarCrossing(date, limb-refractionAtElevation(limb), direction, Geometric)
 	return at, horizonError(err)
+}
+
+// Use UTC calendar labels for the search so DST cannot skip a candidate.
+func (o Observer) solarDay(date time.Time) (time.Time, time.Time) {
+	y, m, d := date.Date()
+	day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	noonAt := func(day time.Time) time.Time {
+		return o.transit(day.Add(12 * time.Hour)).In(date.Location())
+	}
+	noon := noonAt(day)
+	if !sameCalendarDay(noon, date) {
+		step := 1
+		if noon.After(date) {
+			step = -1
+		}
+		day = day.AddDate(0, 0, step)
+		noon = noonAt(day)
+	}
+	return day, noon
+}
+
+// Evaluate the equation of time at the estimated transit itself.
+func (o Observer) transit(utc time.Time) time.Time {
+	mean := utc.Add(minutesToDuration(-4 * o.Longitude))
+	at := mean
+	for range 2 {
+		at = mean.Add(-minutesToDuration(equationOfTime(julianCentury(JulianDay(at)))))
+	}
+	return at.Round(time.Second)
+}
+
+func (o Observer) twilightCrossing(date time.Time, elevation float64, direction Direction) (time.Time, error) {
+	if math.IsNaN(elevation) || elevation < -90 || elevation > 0 {
+		return time.Time{}, errors.New("twilight elevation must be between -90 and 0 degrees")
+	}
+	return o.TimeAtElevation(date, elevation, direction, Apparent)
 }

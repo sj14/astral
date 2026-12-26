@@ -16,6 +16,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: stable
+          cache: false
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:

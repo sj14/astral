@@ -6,12 +6,12 @@ import (
 	"time"
 )
 
-// Phase is a lunar phase on a cyclic scale from 0 to 28 (exclusive).
+// Phase is a lunar phase on a cyclic scale from 0 to 1 (exclusive).
 type Phase float64
 
 // MoonPhase returns the approximate lunar phase at the given instant on a
-// cyclic scale from 0 to 28 (exclusive). New moon is 0, first quarter is 7,
-// full moon is 14 and last quarter is 21.
+// cyclic scale from 0 to 1 (exclusive). New moon is 0, first quarter is 0.25,
+// full moon is 0.5 and last quarter is 0.75.
 func MoonPhase(date time.Time) Phase {
 	jd := JulianDay(date)
 	days := jd - 2382148
@@ -26,13 +26,13 @@ func MoonPhase(date time.Time) Phase {
 	elongation -= 2.10 * math.Sin(sunAnomaly)
 	elongation += 1.27 * math.Sin(2*meanElongation-moonAnomaly)
 	elongation += 0.66 * math.Sin(2*meanElongation)
-	return Phase(normalizeDegrees(elongation) / 360 * 28)
+	return Phase(normalizeDegrees(elongation) / 360)
 }
 
 // String returns the nearest of eight equally spaced phases.
 func (p Phase) String() string {
 	x := float64(p)
-	if math.IsNaN(x) || x < 0 || x >= 28 {
+	if math.IsNaN(x) || x < 0 || x >= 1 {
 		return fmt.Sprintf("Phase(%v)", x)
 	}
 
@@ -40,7 +40,7 @@ func (p Phase) String() string {
 		"New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous",
 		"Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent",
 	}
-	const width = 28.0 / float64(len(names))
+	const width = 1.0 / float64(len(names))
 	index := int(math.Round(x / width))
 	return names[index%len(names)]
 }
@@ -50,13 +50,6 @@ func (p Phase) String() string {
 func (o Observer) MoonPosition(at time.Time) Position {
 	return o.moonPosition(at).Position
 }
-
-// ErrNoMoonrise and ErrNoMoonset indicate that the corresponding event
-// does not occur on the requested calendar date.
-var (
-	ErrNoMoonrise = fmt.Errorf("%w: no moonrise", ErrNoEvent)
-	ErrNoMoonset  = fmt.Errorf("%w: no moonset", ErrNoEvent)
-)
 
 // Moonrise returns the first time the Moon's upper limb rises above the
 // horizon on date in date's location, or ErrNoMoonrise.

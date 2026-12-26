@@ -9,31 +9,15 @@ type Interval struct{ Start, End time.Time }
 func (i Interval) Duration() time.Duration { return i.End.Sub(i.Start) }
 
 // Daylight returns sunrise on date and the following sunset.
+// The sunset must occur on date or the next local date.
 func (o Observer) Daylight(date time.Time) (Interval, error) {
 	return solarInterval(date, o.Sunrise, o.Sunset)
 }
 
-// SunsetToSunrise returns sunset on date and the following sunrise.
-func (o Observer) SunsetToSunrise(date time.Time) (Interval, error) {
+// Night returns sunset on date and the following sunrise.
+// The sunrise must occur on date or the next local date.
+func (o Observer) Night(date time.Time) (Interval, error) {
 	return solarInterval(date, o.Sunset, o.Sunrise)
-}
-
-// Rahukaalam returns the weekday-specific eighth of daylight on date.
-func (o Observer) Rahukaalam(date time.Time) (Interval, error) {
-	return rahukaalam(o.Daylight(date))
-}
-
-// NightRahukaalam uses the night beginning at sunset on date and the
-// weekday of that sunset, even when the selected eighth falls after midnight.
-func (o Observer) NightRahukaalam(date time.Time) (Interval, error) {
-	return rahukaalam(o.SunsetToSunrise(date))
-}
-
-func rahukaalam(span Interval, err error) (Interval, error) {
-	if err != nil {
-		return Interval{}, err
-	}
-	return span.Rahukaalam(), nil
 }
 
 // Rahukaalam selects the eighth determined by the weekday at the start of the interval.
@@ -49,6 +33,7 @@ func (span Interval) Rahukaalam() Interval {
 }
 
 // CivilNight returns civil dusk on date and the following civil dawn.
+// The dawn must occur on date or the next local date.
 func (o Observer) CivilNight(date time.Time) (Interval, error) {
 	dusk := func(d time.Time) (time.Time, error) { return o.Dusk(d, Civil) }
 	dawn := func(d time.Time) (time.Time, error) { return o.Dawn(d, Civil) }
@@ -112,9 +97,7 @@ func (o Observer) solarPeriod(anchor time.Time, lower float64, direction Directi
 	if direction == Rising {
 		span = Interval{Start: anchor.Add(-12 * time.Hour), End: anchor}
 	}
-	edge, err := findCrossing(span, direction, func(at time.Time) float64 {
-		return o.SunPosition(at, Apparent).Elevation - lower
-	})
+	edge, err := findCrossing(span, direction, o.solarHeight(lower, Apparent))
 	if err != nil {
 		return Interval{}, ErrElevationNotReached
 	}

@@ -12,6 +12,16 @@ on:
   pull_request:
     paths: *go-paths
 jobs:
+  minimum:
+    name: Test minimum Go version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test ./...
   build:
     name: Test
     runs-on: ubuntu-24.04
@@ -22,6 +32,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: stable
+          cache: false
       - name: Check module files
         run: go mod tidy -diff
       - name: Vet

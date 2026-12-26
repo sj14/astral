@@ -36,7 +36,7 @@ func TestCLIOutput(t *testing.T) {
 		"Elevation\t0",
 		"Daylight\t14h48m11s",
 		"Night-Time\t9h9m55s",
-		"Moon Phase\tWaning Gibbous (17.96)",
+		"Moon Phase\tWaning Gibbous (0.64)",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("output missing %q\ngot:\n%s", want, stdout)
@@ -90,8 +90,8 @@ func TestCLIOutputUnreachableEventsOmitted(t *testing.T) {
 			t.Errorf("expected %q to be omitted when unreachable, got:\n%s", unwanted, stdout)
 		}
 	}
-	if !strings.Contains(stderr, "sun never reaches 18 degrees below the horizon") {
-		t.Errorf("expected stderr to report the unreachable event, got:\n%s", stderr)
+	if stderr != "" {
+		t.Errorf("unexpected diagnostics: %s", stderr)
 	}
 }
 
@@ -104,8 +104,8 @@ func TestCLIOutputPolarDayOmitsSunriseSunset(t *testing.T) {
 		t.Fatalf("run returned exit code %d, stderr:\n%s", code, stderr)
 	}
 
-	if strings.Count(stderr, "Golden Hour") != 2 {
-		t.Errorf("want one diagnostic per golden hour: %s", stderr)
+	if stderr != "" {
+		t.Errorf("unexpected diagnostics: %s", stderr)
 	}
 	if !strings.Contains(stdout, "Daylight\tn/a") {
 		t.Errorf("expected Daylight to be n/a, got:\n%s", stdout)
@@ -113,9 +113,7 @@ func TestCLIOutputPolarDayOmitsSunriseSunset(t *testing.T) {
 	if !strings.Contains(stdout, "Night-Time\tn/a") {
 		t.Errorf("expected Night-Time to be n/a, got:\n%s", stdout)
 	}
-	if !strings.Contains(stderr, "Daylight:") || !strings.Contains(stderr, "Night-Time:") {
-		t.Errorf("missing interval diagnostics: %s", stderr)
-	}
+
 	for _, unwanted := range []string{"Sunrise", "Sunset", "Dawn", "Dusk", "Golden Hour", "Rahukaalam"} {
 		if strings.Contains(stdout, unwanted) {
 			t.Errorf("expected %q to be omitted during polar day, got:\n%s", unwanted, stdout)
@@ -125,6 +123,19 @@ func TestCLIOutputPolarDayOmitsSunriseSunset(t *testing.T) {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("expected %q to still be present, got:\n%s", want, stdout)
 		}
+	}
+}
+
+func TestCLIPolarTransition(t *testing.T) {
+	out, stderr, code := runCLI(t, "-lat", "69.65", "-long", "18.96", "-time", "2026-05-18", "-tz", "Europe/Oslo")
+	if code != 0 || stderr != "" || !strings.Contains(out, "Daylight\tn/a") || !strings.Contains(out, "Sunrise") {
+		t.Fatalf("exit %d: %s\n%s", code, out, stderr)
+	}
+}
+
+func TestColorBlock(t *testing.T) {
+	if colorBlock(99, false) != " " || colorBlock(99, true) != "\x1b[48;5;99m \x1b[0m" {
+		t.Fatal("unexpected terminal color sequence")
 	}
 }
 
@@ -182,7 +193,7 @@ func TestCLIUnknownFlag(t *testing.T) {
 
 func TestCLIMissingMoonrise(t *testing.T) {
 	out, stderr, code := runCLI(t, "-lat", "51.48", "-long", "0", "-time", "2024-03-30T12:00:00Z")
-	if code != 0 || strings.Contains(out, "Moonrise") || !strings.Contains(out, "Moonset") || !strings.Contains(stderr, "no moonrise") {
+	if code != 0 || strings.Contains(out, "Moonrise") || !strings.Contains(out, "Moonset") || stderr != "" {
 		t.Fatalf("exit %d: %s\n%s", code, out, stderr)
 	}
 }
