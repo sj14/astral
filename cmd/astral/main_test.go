@@ -94,7 +94,7 @@ func TestCLIOutputPolarDayOmitsSunriseSunset(t *testing.T) {
 		t.Fatalf("run returned exit code %d, stderr:\n%s", code, stderr)
 	}
 
-	if strings.Count(stderr, "Golden hour") != 2 {
+	if strings.Count(stderr, "Golden Hour") != 2 {
 		t.Errorf("want one diagnostic per golden hour: %s", stderr)
 	}
 	if !strings.Contains(stdout, "Daylight\tn/a") {
@@ -136,11 +136,24 @@ func TestTokyoInUTC(t *testing.T) {
 
 func TestCLIInvalidTime(t *testing.T) {
 	_, stderr, code := runCLI(t, "-time", "not-a-time")
-	if code == 0 {
+	if code != 2 {
 		t.Fatal("expected run to return a non-zero exit code for an invalid -time value")
 	}
 	if !strings.Contains(stderr, "failed parsing time") {
 		t.Errorf("expected stderr to mention the parse failure, got:\n%s", stderr)
+	}
+}
+
+func TestPolarBlueHour(t *testing.T) {
+	out, stderr, code := runCLI(t, "-lat", "69.65", "-long", "18.96", "-time", "2026-12-21", "-tz", "Europe/Oslo")
+	if code != 0 || !strings.Contains(out, "12:00:00 CET") || strings.Contains(out, "Twilight") || strings.Contains(out, "Golden Hour") || strings.Count(out, "Blue Hour Start") != 2 || strings.Count(out, "Blue Hour End") != 2 {
+		t.Fatalf("exit %d: %s\n%s", code, out, stderr)
+	}
+}
+
+func TestUnexpectedArgument(t *testing.T) {
+	if _, stderr, code := runCLI(t, "extra"); code != 2 || !strings.Contains(stderr, "extra") {
+		t.Fatalf("exit %d: %s", code, stderr)
 	}
 }
 
