@@ -121,6 +121,13 @@ func TestCLIVersion(t *testing.T) {
 	}
 }
 
+func TestTokyoInUTC(t *testing.T) {
+	out, stderr, code := runCLI(t, "-lat", "35.68", "-long", "139.69", "-time", "2026-06-21T12:00:00Z")
+	if code != 0 || !strings.Contains(out, "Daylight\t14h") || !strings.Contains(out, "Night-Time\t9h") {
+		t.Fatalf("exit %d: %s\n%s", code, out, stderr)
+	}
+}
+
 func TestCLIInvalidTime(t *testing.T) {
 	_, stderr, code := runCLI(t, "-time", "not-a-time")
 	if code == 0 {
