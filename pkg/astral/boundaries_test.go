@@ -28,6 +28,18 @@ func TestLocalSolarDay(t *testing.T) {
 	}
 }
 
+func TestRepeatedMidnight(t *testing.T) {
+	loc, err := time.LoadLocation("America/Havana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	date := time.Date(2020, 11, 1, 12, 0, 0, 0, loc)
+	day := localDay(date)
+	if day.Duration() != 25*time.Hour || day.Start.Hour() != 0 || day.Start.Add(time.Hour).Hour() != 0 {
+		t.Fatalf("unexpected day: %+v", day)
+	}
+}
+
 func TestSkippedMidnight(t *testing.T) {
 	loc, err := time.LoadLocation("America/Sao_Paulo")
 	if err != nil {
@@ -66,6 +78,9 @@ func TestPolarTransition(t *testing.T) {
 	}
 	if _, err := o.Sunset(date); err != ErrNoEvent {
 		t.Errorf("sunset: got %v, want ErrNoEvent", err)
+	}
+	if _, err := o.Daylight(date.AddDate(0, 0, 1)); err != ErrAlwaysAbove {
+		t.Errorf("daylight should stop searching after the next date: %v", err)
 	}
 }
 

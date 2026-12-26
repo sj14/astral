@@ -43,32 +43,36 @@ func findCrossing(span Interval, direction Direction, height func(time.Time) flo
 	lo := span.Start
 	h := height(lo)
 	above, below := h > 0, h < 0
-	for lo.Before(span.End) {
-		// Near a grazing transit both crossings can occur in a short interval.
-		step := 5 * time.Minute
-		if h > -0.1 && h < 0.1 {
-			step = 30 * time.Second
-		}
+	const step = 15 * time.Minute
+	prev, previous := lo, h
+	for {
 		hi := lo.Add(step)
 		if hi.After(span.End) {
 			hi = span.End
 		}
-		next := height(hi)
+		next := h
+		if hi.After(lo) {
+			next = height(hi)
+		}
+		// A peak or trough can hide two crossings between samples.
+		// Include one-sided extrema at both ends of the search window.
+		peak := h <= 0 && h >= previous && h >= next
+		trough := h >= 0 && h <= previous && h <= next
+		if (peak || trough) && (h != previous || h != next) {
+			if at, ok := hiddenCrossing(prev, hi, direction, peak, height); ok {
+				return at, nil
+			}
+		}
+		if lo.Equal(span.End) {
+			break
+		}
 		if (direction == Rising && h <= 0 && next > 0) ||
 			(direction == Setting && h >= 0 && next < 0) {
-			// Use a common millisecond grid so overlapping periods share
-			// identical endpoints even when their search windows differ.
-			n := sort.Search(int(hi.Sub(lo)/time.Millisecond), func(i int) bool {
-				h := height(lo.Add(time.Duration(i+1) * time.Millisecond))
-				if direction == Rising {
-					return h > 0
-				}
-				return h < 0
-			})
-			return lo.Add(time.Duration(n) * time.Millisecond), nil
+			return refineCrossing(lo, hi, direction, height), nil
 		}
 		above = above && next > 0
 		below = below && next < 0
+		prev, previous = lo, h
 		lo, h = hi, next
 	}
 	if above {
@@ -78,4 +82,38 @@ func findCrossing(span Interval, direction Direction, height func(time.Time) flo
 		return time.Time{}, errBelowTarget
 	}
 	return time.Time{}, ErrNoEvent
+}
+
+// Search a unimodal interval for a sample on the opposite side of zero.
+// Stop as soon as the two crossings are bracketed.
+func hiddenCrossing(start, end time.Time, direction Direction, peak bool, height func(time.Time) float64) (time.Time, bool) {
+	lo, hi := start, end
+	for hi.Sub(lo) >= 2*time.Millisecond {
+		mid := lo.Add((hi.Sub(lo)/2).Truncate(time.Millisecond))
+		h := height(mid)
+		if (peak && h > 0) || (!peak && h < 0) {
+			if (direction == Rising) == peak {
+				return refineCrossing(start, mid, direction, height), true
+			}
+			return refineCrossing(mid, end, direction, height), true
+		}
+		if (height(mid.Add(time.Millisecond)) > h) == peak {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return time.Time{}, false
+}
+
+// Use a common millisecond grid so overlapping periods share endpoints.
+func refineCrossing(lo, hi time.Time, direction Direction, height func(time.Time) float64) time.Time {
+	n := sort.Search(int(hi.Sub(lo)/time.Millisecond), func(i int) bool {
+		h := height(lo.Add(time.Duration(i+1) * time.Millisecond))
+		if direction == Rising {
+			return h > 0
+		}
+		return h < 0
+	})
+	return lo.Add(time.Duration(n) * time.Millisecond)
 }

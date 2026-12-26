@@ -76,6 +76,13 @@ func TestEventInvariants(t *testing.T) {
 	}
 }
 
+func BenchmarkGoldenHour(b *testing.B) {
+	at := time.Date(2026, 3, 20, 12, 0, 0, 0, time.UTC)
+	for b.Loop() {
+		london.GoldenHour(at, Rising)
+	}
+}
+
 func BenchmarkSunrise(b *testing.B) {
 	at := time.Date(2026, 3, 20, 12, 0, 0, 0, time.UTC)
 	for b.Loop() {
