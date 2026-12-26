@@ -15,12 +15,12 @@ type event struct {
 	current bool
 }
 
-func calculateEvents(o astral.Observer, t time.Time, daylight astral.Interval, dayErr error) ([]event, []error) {
+func calculateEvents(o astral.Observer, t time.Time, daylight astral.Interval, dayErr error) ([]event, []string) {
 	events := []event{{t: t, current: true}}
-	var diagnostics []error
+	var diagnostics []string
 	add := func(name string, color uint8, at time.Time, err error) {
 		if err != nil {
-			diagnostics = append(diagnostics, fmt.Errorf("%s: %w", name, err))
+			diagnostics = append(diagnostics, fmt.Sprintf("%s: %v", name, err))
 			return
 		}
 		events = append(events, event{t: at, name: name, color: color})
@@ -50,7 +50,7 @@ func calculateEvents(o astral.Observer, t time.Time, daylight astral.Interval, d
 		add("Dusk ("+level.name+")", level.dusk, at, err)
 	}
 	if dayErr != nil {
-		diagnostics = append(diagnostics, fmt.Errorf("Rahukaalam: %w", dayErr))
+		diagnostics = append(diagnostics, fmt.Sprintf("Rahukaalam: %v", dayErr))
 	} else {
 		rahu := daylight.Rahukaalam()
 		add("Rahukaalam Start", 99, rahu.Start, nil)
@@ -74,7 +74,7 @@ func calculateEvents(o astral.Observer, t time.Time, daylight astral.Interval, d
 			}
 			span, err := period.calculate(t, direction)
 			if err != nil {
-				diagnostics = append(diagnostics, fmt.Errorf("%s (%s): %w", period.name, side, err))
+				diagnostics = append(diagnostics, fmt.Sprintf("%s (%s): %v", period.name, side, err))
 				continue
 			}
 			add(period.name+" Start", start, span.Start, nil)
