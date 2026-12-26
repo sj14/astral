@@ -38,7 +38,7 @@ func main() {
 ```
 
 See the [migration guide](MIGRATION.md) for breaking changes, including the
-meaning of `Night` and the new lunar phase scale. The project requires Go 1.25 or newer.
+meaning of `Night` and the new lunar phase scale. The project requires Go 1.26 or newer.
 
 `Daylight` runs from sunrise to sunset, `Night` from sunset to sunrise, and
 `CivilNight` from civil dusk to dawn. The first event must occur on the supplied
