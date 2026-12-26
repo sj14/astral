@@ -66,27 +66,3 @@ func TestJulianDayToCentury(t *testing.T) {
 		})
 	}
 }
-
-func TestJulianCenturyToDay(t *testing.T) {
-	type args struct {
-		date float64
-	}
-	tests := []struct {
-		name string
-		args args
-		want float64
-	}{
-		{args: args{date: 0.119986311}, want: 2455927.5},
-		{args: args{date: 0.130006845}, want: 2456293.5},
-		{args: args{date: 0.134140999}, want: 2456444.5},
-		{args: args{date: -1.32913073}, want: 2402998.5},
-		{args: args{date: 12.00844627}, want: 2890153.5},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := jcentury_to_jday(tt.args.date)
-			// TODO: not sure if the accuracy is good enough
-			almostEqualFloat(t, tt.want, got, 0.0001)
-		})
-	}
-}
