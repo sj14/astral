@@ -262,6 +262,13 @@ func refraction_at_zenith(zenith float64) float64 {
 //
 //	the time when the sun transits the specificed zenith
 func time_of_transit(observer Observer, date time.Time, zenith float64, direction SunDirection) (time.Time, error) {
+	return calc_transit(observer, date, zenith, direction, true)
+}
+
+// calc_transit does the calculation for time_of_transit. If utcDay is set, a time
+// before the start of the UTC day is moved to the next day, like in the Python original.
+// Otherwise, the transit of the solar day at the observer's longitude is returned.
+func calc_transit(observer Observer, date time.Time, zenith float64, direction SunDirection, utcDay bool) (time.Time, error) {
 	latitude := observer.Latitude
 	if observer.Latitude > 89.8 {
 		latitude = 89.8
@@ -297,7 +304,7 @@ func time_of_transit(observer Observer, date time.Time, zenith float64, directio
 
 		delta := -observer.Longitude - degrees(hourangle)
 		offset := delta*4.0 - eq_of_time(jc)
-		if offset < -720.0 {
+		if utcDay && offset < -720.0 {
 			offset += 1440
 		}
 
@@ -619,6 +626,39 @@ func time_of_transit_on_date(observer Observer, date time.Time, zenith float64, 
 	return t, nil
 }
 
+// period_on_date calculates the start and end time of the period in which the sun
+// moves between nightZenith and dayZenith. The transit of dayZenith falls on the
+// requested date, the one of nightZenith belongs to the same rise or set of the sun
+// and can be on the adjacent day. event is used in the error message.
+func period_on_date(observer Observer, date time.Time, nightZenith, dayZenith float64, direction SunDirection, event string) (time.Time, time.Time, error) {
+	var firstErr error
+
+	// The solar day can differ from the calendar day in date's location.
+	for _, days := range []int{0, -1, 1} {
+		solarDay := date.AddDate(0, 0, days)
+
+		night, err := calc_transit(observer, solarDay, nightZenith, direction, false)
+		if err == nil {
+			var day time.Time
+			day, err = calc_transit(observer, solarDay, dayZenith, direction, false)
+			if err == nil && sameCalendarDay(day, date) {
+				if direction == SunDirectionRising {
+					return night, day, nil
+				}
+				return day, night, nil
+			}
+		}
+		if firstErr == nil {
+			firstErr = err
+		}
+	}
+
+	if firstErr != nil {
+		return time.Time{}, time.Time{}, firstErr
+	}
+	return time.Time{}, time.Time{}, fmt.Errorf("unable to find a %s time on the date specified", event)
+}
+
 // Calculate sunrise time.
 // Args:
 //
@@ -786,23 +826,7 @@ func Night(observer Observer, date time.Time) (time.Time, time.Time, error) {
 //
 //	ValueError: if the sun does not rise or does not set
 func Twilight(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
-	start, err := time_of_transit(observer, date, 90+6, direction)
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-
-	if direction == SunDirectionRising {
-		end, err := Sunrise(observer, date)
-		if err != nil {
-			return time.Time{}, time.Time{}, err
-		}
-		return start, end, nil
-	}
-	end, err := Sunset(observer, date)
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-	return end, start, nil
+	return period_on_date(observer, date, 90+6, 90+sunApperentRadius, direction, "twilight")
 }
 
 // Returns the start and end times of the Golden Hour
@@ -827,19 +851,7 @@ func Twilight(observer Observer, date time.Time, direction SunDirection) (time.T
 //
 //	ValueError: if the sun does not transit the elevations -4 & +6 degrees
 func GoldenHour(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
-	start, err := time_of_transit(observer, date, 90+4, direction)
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-	end, err := time_of_transit(observer, date, 90-6, direction)
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-
-	if direction == SunDirectionRising {
-		return start, end, nil
-	}
-	return end, start, nil
+	return period_on_date(observer, date, 90+4, 90-6, direction, "golden hour")
 }
 
 // Returns the start and end times of the Blue Hour
@@ -863,20 +875,7 @@ func GoldenHour(observer Observer, date time.Time, direction SunDirection) (time
 //
 //	ValueError: if the sun does not transit the elevations -4 & -6 degrees
 func BlueHour(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
-	start, err := time_of_transit(observer, date, 90+6, direction)
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-	end, err := time_of_transit(observer, date, 90+4, direction)
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-
-	if direction == SunDirectionRising {
-		return start.In(date.Location()), end.In(date.Location()), nil
-	}
-	return end, start, nil
-
+	return period_on_date(observer, date, 90+6, 90+4, direction, "blue hour")
 }
 
 // TODO: not working correctly
