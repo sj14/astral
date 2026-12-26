@@ -1,6 +1,7 @@
 package astral
 
 import (
+	"fmt"
 	"math"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ func TestMoonPhase(t *testing.T) {
 	for _, tt := range tests {
 		got := MoonPhase(tt.at)
 		// Near new moon, values just below 28 are close to 0.
-		diff := math.Abs(math.Remainder(got-tt.want, 28))
+		diff := math.Abs(math.Remainder(float64(got)-tt.want, 28))
 		if !(got >= 0 && got < 28 && diff < 0.1) {
 			t.Errorf("MoonPhase(%v) = %v, want near %v", tt.at, got, tt.want)
 		}
@@ -55,14 +56,14 @@ func TestMoonPhaseDescription(t *testing.T) {
 		{27.99, "New Moon"},
 	}
 	for _, tt := range tests {
-		got, err := MoonPhaseDescription(tt.phase)
-		if err != nil || got != tt.want {
-			t.Errorf("MoonPhaseDescription(%v) = %q, %v; want %q", tt.phase, got, err, tt.want)
+		got := Phase(tt.phase).String()
+		if got != tt.want {
+			t.Errorf("Phase(%v) = %q; want %q", tt.phase, got, tt.want)
 		}
 	}
 	for _, invalid := range []float64{-1, 28, math.NaN()} {
-		if _, err := MoonPhaseDescription(invalid); err == nil {
-			t.Errorf("expected error for phase %v", invalid)
+		if Phase(invalid).String() != fmt.Sprintf("Phase(%v)", invalid) {
+			t.Errorf("expected fallback for phase %v", invalid)
 		}
 	}
 }

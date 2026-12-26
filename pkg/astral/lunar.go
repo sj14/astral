@@ -75,7 +75,7 @@ type lunarPosition struct {
 	distance float64 // km from the observer
 }
 
-func moonPosition(observer Observer, at time.Time) lunarPosition {
+func (observer Observer) moonPosition(at time.Time) lunarPosition {
 	jd := JulianDay(at)
 	// The lunar ephemeris uses terrestrial time. Approximate TT-UTC for modern dates.
 	const ttOffset = 69.184 / 86400
@@ -94,12 +94,10 @@ func moonPosition(observer Observer, at time.Time) lunarPosition {
 	// Project the Earth-to-Moon vector onto the observer's east, north and
 	// up axes. Subtract the observer's radius to account for lunar parallax.
 	const earthRadius = 6378.14 // km
-	sinLat, cosLat := math.Sincos(radians(observer.Latitude))
-	sinDec, cosDec := math.Sincos(dec)
-	sinHour, cosHour := math.Sincos(hourAngle)
-	east := -distance * cosDec * sinHour
-	north := distance * (cosLat*sinDec - sinLat*cosDec*cosHour)
-	up := distance*(sinLat*sinDec+cosLat*cosDec*cosHour) - earthRadius - observer.Elevation/1000
+	east, north, up := horizontalComponents(observer.Latitude, dec, hourAngle)
+	east *= distance
+	north *= distance
+	up = up*distance - earthRadius - observer.Elevation/1000
 	horizontal := math.Hypot(east, north)
 	return lunarPosition{
 		Position: Position{
@@ -110,7 +108,7 @@ func moonPosition(observer Observer, at time.Time) lunarPosition {
 	}
 }
 
-func moonEvent(observer Observer, date time.Time, rising bool) (time.Time, error) {
+func (observer Observer) moonEvent(date time.Time, direction Direction) (time.Time, error) {
 	if err := observer.Validate(); err != nil {
 		return time.Time{}, err
 	}
@@ -123,10 +121,10 @@ func moonEvent(observer Observer, date time.Time, rising bool) (time.Time, error
 	// Orient both searches so that the requested crossing goes from negative
 	// to positive. The upper limb is one angular radius above the center.
 	height := func(at time.Time) float64 {
-		p := moonPosition(observer, at)
+		p := observer.moonPosition(at)
 		radius := degrees(math.Asin(moonRadius / p.distance))
 		h := p.Elevation + radius + horizonRefraction + dip
-		if !rising {
+		if direction == Setting {
 			return -h
 		}
 		return h
@@ -159,7 +157,7 @@ func moonEvent(observer Observer, date time.Time, rising bool) (time.Time, error
 		}
 		lo, h = hi, next
 	}
-	if rising {
+	if direction == Rising {
 		return time.Time{}, ErrNoMoonrise
 	}
 	return time.Time{}, ErrNoMoonset

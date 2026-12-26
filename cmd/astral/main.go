@@ -79,12 +79,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 	colors := aurora.New(aurora.WithColors(useColor(stdout)))
 	events := calculateEvents(observer, t, stderr, colors)
 	moonPhase := astral.MoonPhase(t)
-	moonDesc, err := astral.MoonPhaseDescription(moonPhase)
-	if err != nil {
-		fmt.Fprintf(stderr, "failed parsing moon phase: %v\n", err)
-		return 1
-	}
-
 	slices.SortFunc(events, func(a, b event) int { return a.t.Compare(b.t) })
 
 	fmt.Fprintf(stdout, "Date/Time\t%v\n", t.Format(time.UnixDate))
@@ -92,7 +86,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintln(stdout)
 	fmt.Fprintf(stdout, "Daylight\t%s\n", formatInterval(observer.Daylight(t)))
 	fmt.Fprintf(stdout, "Night-Time\t%s\n", formatInterval(observer.SunsetToSunrise(t)))
-	fmt.Fprintf(stdout, "Moon Phase\t%v (%.2f)\n", moonDesc, moonPhase)
+	fmt.Fprintf(stdout, "Moon Phase\t%v (%.2f)\n", moonPhase, float64(moonPhase))
 	fmt.Fprintln(stdout)
 	printEvents(stdout, events, t, colors)
 

@@ -1,0 +1,76 @@
+package astral
+
+import (
+	"errors"
+	"math"
+	"testing"
+	"time"
+)
+
+func TestLocalSolarDay(t *testing.T) {
+	for zone, longitude := range map[string]float64{
+		"Pacific/Kiritimati": -157.4,
+		"Pacific/Pago_Pago":  -170.7,
+		"America/Sao_Paulo":  -46.6, // DST skipped midnight on this date.
+	} {
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		date := time.Date(2018, 11, 4, 12, 0, 0, 0, loc)
+		o := Observer{Longitude: longitude}
+		if noon := o.Noon(date); noon.Sub(date).Abs() > 2*time.Hour {
+			t.Errorf("%s noon: %v", zone, noon)
+		}
+		if midnight := o.Midnight(date); midnight.Sub(date.Add(-12*time.Hour)).Abs() > 2*time.Hour {
+			t.Errorf("%s midnight: %v", zone, midnight)
+		}
+	}
+}
+
+func TestSolarTargets(t *testing.T) {
+	date := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	o := Observer{Latitude: 78}
+	for _, crossing := range []func(time.Time, float64) (time.Time, error){o.Dawn, o.Dusk} {
+		for _, invalid := range []float64{1, -91, math.NaN(), math.Inf(-1), math.Inf(1)} {
+			if _, err := crossing(date, invalid); err == nil || errors.Is(err, ErrElevationNotReached) {
+				t.Errorf("accepted %v", invalid)
+			}
+		}
+	}
+	if _, err := o.TimeAtElevation(date, horizonElevation, Rising, Apparent); !errors.Is(err, ErrElevationNotReached) {
+		t.Fatal(err)
+	}
+}
+
+func TestPolarAndFractionalPosition(t *testing.T) {
+	at := time.Date(2026, 6, 21, 6, 0, 0, 0, time.UTC)
+	for _, lat := range []float64{-90, 90} {
+		o := Observer{Latitude: lat}
+		a := o.SunPosition(at, Geometric)
+		o.Longitude = 90
+		if math.Abs(a.Elevation-o.SunPosition(at, Geometric).Elevation) > 1e-10 {
+			t.Fatal("longitude changed polar elevation")
+		}
+	}
+	o := Observer{}
+	delta := o.SunPosition(at.Add(time.Second/2), Geometric).Elevation - o.SunPosition(at, Geometric).Elevation
+	if delta < 0.001 || delta > 0.003 {
+		t.Errorf("half-second change: %v", delta)
+	}
+}
+
+func FuzzSolarPosition(f *testing.F) {
+	f.Add(52.52, 13.405)
+	f.Add(-90.0, 180.0)
+	f.Fuzz(func(t *testing.T, lat, lon float64) {
+		o := Observer{Latitude: lat, Longitude: lon}
+		if o.Validate() != nil {
+			t.Skip()
+		}
+		p := o.SunPosition(time.Unix(1700000000, 0), Geometric)
+		if !(p.Azimuth >= 0 && p.Azimuth < 360 && math.Abs(p.Elevation) <= 90) {
+			t.Fatal(p)
+		}
+	})
+}

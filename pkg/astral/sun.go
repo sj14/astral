@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// Using 32 arc minutes as sun's apparent diameter
-const horizonZenith = 90 + 32.0/(60.0*2.0)
+// The Sun's upper limb crosses the horizon when its center is one radius below it.
+const horizonElevation = -16.0 / 60
 
 // Refraction selects whether a solar calculation includes atmospheric refraction.
 type Refraction bool
@@ -18,7 +18,7 @@ const (
 	Apparent  Refraction = true  // Apply standard atmospheric refraction.
 )
 
-// Direction selects the rising or setting part of the solar day.
+// Direction selects the rising or setting part of a solar or lunar cycle.
 type Direction uint8
 
 const (
@@ -26,11 +26,11 @@ const (
 	Setting
 )
 
-// Standard solar depressions in degrees below the horizon.
+// Standard solar elevations in degrees below the horizon (negative).
 const (
-	Civil        float64 = 6.0
-	Nautical     float64 = 12.0
-	Astronomical float64 = 18.0
+	Civil        = -6.0
+	Nautical     = -12.0
+	Astronomical = -18.0
 )
 
 // TimeAtElevation returns when the Sun reaches elevation degrees on date.
@@ -40,32 +40,51 @@ func (observer Observer) TimeAtElevation(date time.Time, elevation float64, dire
 	if math.IsNaN(elevation) || math.Abs(elevation) > 90 {
 		return time.Time{}, errors.New("elevation must be between -90 and 90 degrees")
 	}
-	zenith := 90 - elevation
-	t, _, err := transitOnDate(observer, date, zenith, direction, "solar elevation", refraction)
-	if errors.Is(err, ErrElevationNotReached) {
-		return time.Time{}, fmt.Errorf("%w: sun never reaches %v degrees", err, elevation)
+	t, _, err := observer.transitOnDate(date, elevation, direction, "solar elevation", refraction)
+	if unreachable(err) {
+		return time.Time{}, fmt.Errorf("%w: sun never reaches %v degrees", ErrElevationNotReached, elevation)
 	}
 	return t, err
 }
 
 // Noon returns solar noon for the supplied date.
 func (observer Observer) Noon(date time.Time) time.Time {
-	jc := julianCentury(julianMidnight(date))
-	minutes := 720 - 4*observer.Longitude - equationOfTime(jc)
-	return utcOffsetOnDate(date, minutesToDuration(minutes).Truncate(time.Second))
+	_, noon := observer.solarDay(date)
+	return noon
+}
+
+// Use UTC calendar labels for the search so DST cannot skip a candidate.
+func (observer Observer) solarDay(date time.Time) (time.Time, time.Time) {
+	y, m, d := date.Date()
+	day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	noonAt := func(day time.Time) time.Time {
+		minutes := 720 - 4*observer.Longitude - equationOfTime(julianCentury(julianMidnight(day)))
+		return utcOffsetOnDate(day, minutesToDuration(minutes).Truncate(time.Second)).In(date.Location())
+	}
+	noon := noonAt(day)
+	if !sameCalendarDay(noon, date) {
+		step := 1
+		if noon.After(date) {
+			step = -1
+		}
+		day = day.AddDate(0, 0, step)
+		noon = noonAt(day)
+	}
+	return day, noon
 }
 
 // Midnight returns solar midnight near the start of date, possibly on the previous day.
 func (observer Observer) Midnight(date time.Time) time.Time {
-	jc := julianCentury(julianMidnight(date) + 1 - observer.Longitude/360)
+	day, _ := observer.solarDay(date)
+	jc := julianCentury(julianMidnight(day) + 1 - observer.Longitude/360)
 	minutes := -4*observer.Longitude - equationOfTime(jc)
-	return utcOffsetOnDate(date, minutesToDuration(minutes).Truncate(time.Second))
+	return utcOffsetOnDate(day, minutesToDuration(minutes).Truncate(time.Second)).In(date.Location())
 }
 
 // SunPosition returns the Sun's position at the supplied instant.
 // Apparent corrects elevation for atmospheric refraction; Geometric excludes it.
 func (observer Observer) SunPosition(at time.Time, refraction Refraction) Position {
-	latitude := solarLatitude(observer.Latitude)
+	latitude := observer.Latitude
 	longitude := observer.Longitude
 
 	utc := at.UTC()
@@ -75,14 +94,9 @@ func (observer Observer) SunPosition(at time.Time, refraction Refraction) Positi
 	eqTime := equationOfTime(t)
 
 	solarTimeFix := eqTime + 4*longitude
-	minutes := float64(utc.Hour()*60+utc.Minute()) + float64(utc.Second())/60
+	minutes := utc.Sub(utc.Truncate(24 * time.Hour)).Minutes()
 	angle := properAngle((minutes+solarTimeFix)/4) - 180
-	sinLat, cosLat := math.Sincos(radians(latitude))
-	sinDec, cosDec := math.Sincos(radians(solarDec))
-	sinHour, cosHour := math.Sincos(radians(angle))
-	east := -cosDec * sinHour
-	north := cosLat*sinDec - sinLat*cosDec*cosHour
-	up := sinLat*sinDec + cosLat*cosDec*cosHour
+	east, north, up := horizontalComponents(latitude, radians(solarDec), radians(angle))
 	azimuth := properAngle(degrees(math.Atan2(east, north)))
 	zenith := degrees(math.Atan2(math.Hypot(east, north), up))
 	if refraction == Apparent {
@@ -91,16 +105,30 @@ func (observer Observer) SunPosition(at time.Time, refraction Refraction) Positi
 	return Position{Azimuth: azimuth, Elevation: 90 - zenith}
 }
 
-// Dawn returns the time the rising Sun reaches depression degrees below the horizon.
-func (observer Observer) Dawn(date time.Time, depression float64) (time.Time, error) {
-	t, _, err := transitOnDate(observer, date, 90.0+depression, Rising, "dawn", Apparent)
-	if errors.Is(err, ErrElevationNotReached) {
-		return t, fmt.Errorf("%w: sun never reaches %v degrees below the horizon", err, depression)
+// Dawn returns the rising crossing of a signed elevation in [-90, 0] degrees.
+func (observer Observer) Dawn(date time.Time, elevation float64) (time.Time, error) {
+	return observer.twilightCrossing(date, elevation, Rising, "dawn")
+}
+
+// Dusk returns the setting crossing of a signed elevation in [-90, 0] degrees.
+func (observer Observer) Dusk(date time.Time, elevation float64) (time.Time, error) {
+	return observer.twilightCrossing(date, elevation, Setting, "dusk")
+}
+
+func (observer Observer) twilightCrossing(date time.Time, elevation float64, direction Direction, event string) (time.Time, error) {
+	if math.IsNaN(elevation) || elevation < -90 || elevation > 0 {
+		return time.Time{}, errors.New("twilight elevation must be between -90 and 0 degrees")
 	}
-	return t, err
+	at, _, err := observer.transitOnDate(date, elevation, direction, event, Apparent)
+	if unreachable(err) {
+		return time.Time{}, fmt.Errorf("%w: sun never reaches %v degrees below the horizon", ErrElevationNotReached, -elevation)
+	}
+	return at, err
 }
 
 var (
+	// ErrNoEvent means no crossing fell on the requested calendar date.
+	ErrNoEvent = errors.New("no event on the specified date")
 	// ErrAlwaysBelow means the sun stays below the apparent horizon.
 	ErrAlwaysBelow = errors.New("sun is always below the horizon on this day, at this location")
 	// ErrAlwaysAbove means the sun stays above the apparent horizon.
@@ -113,107 +141,12 @@ var (
 
 // Sunrise returns sunrise on date, or ErrAlwaysAbove or ErrAlwaysBelow for polar conditions.
 func (observer Observer) Sunrise(date time.Time) (time.Time, error) {
-	t, _, err := transitOnDate(observer, date, horizonZenith, Rising, "sunrise", Apparent)
-	return t, err
+	t, _, err := observer.transitOnDate(date, horizonElevation, Rising, "sunrise", Apparent)
+	return t, horizonError(err)
 }
 
 // Sunset returns sunset on date, or ErrAlwaysAbove or ErrAlwaysBelow for polar conditions.
 func (observer Observer) Sunset(date time.Time) (time.Time, error) {
-	t, _, err := transitOnDate(observer, date, horizonZenith, Setting, "sunset", Apparent)
-	return t, err
-}
-
-// Dusk returns the time the setting Sun reaches depression degrees below the horizon.
-func (observer Observer) Dusk(date time.Time, depression float64) (time.Time, error) {
-	t, _, err := transitOnDate(observer, date, 90.0+depression, Setting, "dusk", Apparent)
-	if errors.Is(err, ErrElevationNotReached) {
-		return t, fmt.Errorf("%w: sun never reaches %v degrees below the horizon", err, depression)
-	}
-	return t, err
-}
-
-// Interval is the time between two events, which may span midnight.
-type Interval struct{ Start, End time.Time }
-
-// Duration returns elapsed time, accounting for time zone transitions.
-func (i Interval) Duration() time.Duration { return i.End.Sub(i.Start) }
-
-// Daylight returns sunrise on date and the following sunset.
-func (observer Observer) Daylight(date time.Time) (Interval, error) {
-	return solarInterval(date, observer.Sunrise, observer.Sunset)
-}
-
-// SunsetToSunrise returns sunset on date and the following sunrise.
-func (observer Observer) SunsetToSunrise(date time.Time) (Interval, error) {
-	return solarInterval(date, observer.Sunset, observer.Sunrise)
-}
-
-// Rahukaalam returns the weekday-specific eighth of daylight on date.
-func (observer Observer) Rahukaalam(date time.Time) (Interval, error) {
-	return rahukaalam(observer.Daylight(date))
-}
-
-// NightRahukaalam uses the night beginning at sunset on date and the
-// weekday of that sunset, even when the selected eighth falls after midnight.
-func (observer Observer) NightRahukaalam(date time.Time) (Interval, error) {
-	return rahukaalam(observer.SunsetToSunrise(date))
-}
-
-func rahukaalam(span Interval, err error) (Interval, error) {
-	if err != nil {
-		return Interval{}, err
-	}
-	// Zero-based eighths in time.Weekday order, starting with Sunday.
-	index := [...]time.Duration{7, 1, 6, 4, 5, 3, 2}[span.Start.Weekday()]
-	duration := span.Duration()
-	return Interval{
-		Start: span.Start.Add(duration * index / 8),
-		End:   span.Start.Add(duration * (index + 1) / 8),
-	}, nil
-}
-
-// CivilNight returns civil dusk on date and the following civil dawn.
-func (observer Observer) CivilNight(date time.Time) (Interval, error) {
-	dusk := func(d time.Time) (time.Time, error) { return observer.Dusk(d, Civil) }
-	dawn := func(d time.Time) (time.Time, error) { return observer.Dawn(d, Civil) }
-	return solarInterval(date, dusk, dawn)
-}
-
-func solarInterval(date time.Time, first, last func(time.Time) (time.Time, error)) (Interval, error) {
-	start, err := first(date)
-	if err != nil {
-		return Interval{}, err
-	}
-	// The calendar day can begin during either daylight or darkness.
-	end, err := last(date)
-	if err != nil || !end.After(start) {
-		end, err = last(date.AddDate(0, 0, 1))
-	}
-	if err != nil {
-		return Interval{}, err
-	}
-	return Interval{Start: start, End: end}, nil
-}
-
-// Twilight returns the interval between civil dawn and sunrise or between
-// sunset and civil dusk. Sunrise or sunset falls on the requested date in
-// date's location. The other endpoint may fall on an adjacent date.
-//
-// If the sun does not cross the horizon, Twilight returns ErrAlwaysBelow or
-// ErrAlwaysAbove. If it crosses the horizon but never reaches -6 degrees,
-// Twilight returns ErrElevationNotReached.
-func (observer Observer) Twilight(date time.Time, direction Direction) (Interval, error) {
-	return periodOnDate(observer, date, 90+6, horizonZenith, direction, "twilight")
-}
-
-// GoldenHour returns the interval between solar elevations of -4° and +6°.
-// The +6° crossing falls on date.
-func (observer Observer) GoldenHour(date time.Time, direction Direction) (Interval, error) {
-	return periodOnDate(observer, date, 90+4, 90-6, direction, "golden hour")
-}
-
-// BlueHour returns the interval between solar elevations of -6° and -4°.
-// The -4° crossing falls on date.
-func (observer Observer) BlueHour(date time.Time, direction Direction) (Interval, error) {
-	return periodOnDate(observer, date, 90+6, 90+4, direction, "blue hour")
+	t, _, err := observer.transitOnDate(date, horizonElevation, Setting, "sunset", Apparent)
+	return t, horizonError(err)
 }

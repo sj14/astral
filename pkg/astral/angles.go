@@ -30,3 +30,15 @@ func properAngle(value float64) float64 {
 	tmp := math.Ceil(math.Abs(value / 360.0))
 	return value + tmp*360.0
 }
+
+// horizontalComponents projects a unit vector onto the observer's local axes.
+// Latitude is in degrees; declination and hour angle are in radians.
+func horizontalComponents(latitude, declination, hourAngle float64) (east, north, up float64) {
+	sinLat, cosLat := math.Sincos(radians(latitude))
+	sinDec, cosDec := math.Sincos(declination)
+	sinHour, cosHour := math.Sincos(hourAngle)
+	east = -cosDec * sinHour
+	north = cosLat*sinDec - sinLat*cosDec*cosHour
+	up = sinLat*sinDec + cosLat*cosDec*cosHour
+	return east, north, up
+}
