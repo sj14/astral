@@ -2,7 +2,7 @@
 
 ![Action](https://github.com/sj14/astral/workflows/Go/badge.svg)
 [![Go Report Card](https://goreportcard.com/badge/github.com/sj14/astral)](https://goreportcard.com/report/github.com/sj14/astral)
-[![Go Reference](https://pkg.go.dev/badge/github.com/sj14/astral.svg)](https://pkg.go.dev/github.com/sj14/astral)
+[![Go Reference](https://pkg.go.dev/badge/github.com/sj14/astral/pkg/astral.svg)](https://pkg.go.dev/github.com/sj14/astral/pkg/astral)
 
 Calculations for the position of the sun and moon.
 
@@ -20,7 +20,7 @@ import (
     "log"
     "time"
 
-    "github.com/sj14/astral"
+    "github.com/sj14/astral/pkg/astral"
 )
 
 func main() {
@@ -64,9 +64,9 @@ fmt.Println(moon.Azimuth, moon.Elevation, moon.Zenith())
 Both positions use degrees. `astral.Apparent` includes atmospheric refraction
 for the Sun; `astral.Geometric` excludes it.
 
-### Migrating from `pkg/astral`
+### Migrating to the observer API
 
-* Import `github.com/sj14/astral`. Calculations that take an observer are now
+* Calculations that take an observer are now
   methods: `astral.Sunrise(berlin, date)` becomes `berlin.Sunrise(date)`.
 * Replace `SunDirection` with `Direction` and use `astral.Rising` (the zero
   value) or `astral.Setting`. The numeric values changed. Use `astral.Civil`,
