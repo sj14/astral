@@ -148,14 +148,15 @@ Usage of astral:
   -long float
         Longitude of the observer. Eastern longitudes should be positive.
   -time string
-        Day/time used for the calculation (defaults to current time).
+        RFC3339 instant or YYYY-MM-DD at local noon (defaults to current time).
   -tz string
         IANA time zone for event dates and display, e.g. Europe/Berlin.
   -version
         Print version information of this release.
 ```
 
-`-time` accepts an RFC 3339 instant. `-tz` converts that instant to the named
+For a date such as `-time 2026-06-21`, Astral uses noon in the `-tz` zone
+or the system's local zone if omitted. For an RFC 3339 instant, `-tz` converts it to the named
 zone before choosing the calendar date and applies daylight saving rules.
 Output to pipes and regular files is plain text. Set `NO_COLOR=1` to disable
 colors in a terminal.
