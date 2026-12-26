@@ -78,6 +78,14 @@ for the Sun; `astral.Geometric` excludes it.
 * Replace `SunDirection` with `Direction` and use `astral.Rising` (the zero
   value) or `astral.Setting`. The numeric values changed. Use `astral.Civil`,
   `astral.Nautical` or `astral.Astronomical` for dawn and dusk.
+* `Dawn` and `Dusk` now take signed elevations from −90° to 0°. Change
+  `observer.Dawn(date, 6)` to `observer.Dawn(date, -6)`. The three constants
+  above now equal −6, −12 and −18. Remove any negation when passing them
+  to `TimeAtElevation`.
+* `MoonPhase(at)` returns a `Phase`. Replace `MoonPhaseDescription(phase)`
+  with `phase.String()` and use `float64(phase)` for numeric calculations.
+* Check `errors.Is(err, astral.ErrNoEvent)` when solar crossings fall outside
+  the requested calendar date.
 * `TimeAtElevation` accepts elevations from −90° to 90°. For the old 166°
   shorthand, use 14° and `astral.Setting`.
 * Call `observer.Validate()` before using untrusted coordinates. Event methods

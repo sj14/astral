@@ -1,6 +1,7 @@
 package astral
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -35,9 +36,7 @@ func earthOrbitEccentricity(jc float64) float64 {
 
 // Calculate the equation of the center of the sun.
 func sunEquationOfCenter(jc float64) float64 {
-	m := sunMeanAnomaly(jc)
-
-	mrad := radians(m)
+	mrad := radians(sunMeanAnomaly(jc))
 	sinm := math.Sin(mrad)
 	sin2m := math.Sin(mrad + mrad)
 	sin3m := math.Sin(mrad + mrad + mrad)
@@ -48,10 +47,7 @@ func sunEquationOfCenter(jc float64) float64 {
 
 // Calculate the sun's true longitude.
 func sunTrueLongitude(jc float64) float64 {
-	l0 := sunMeanLongitude(jc)
-	c := sunEquationOfCenter(jc)
-
-	return l0 + c
+	return sunMeanLongitude(jc) + sunEquationOfCenter(jc)
 }
 
 func sunApparentLongitude(jc float64) float64 {
@@ -106,6 +102,25 @@ func equationOfTime(jc float64) float64 {
 	return degrees(equation) * 4.0
 }
 
+var (
+	errAboveTarget = errors.New("above target elevation")
+	errBelowTarget = errors.New("below target elevation")
+)
+
+func unreachable(err error) bool {
+	return err == errAboveTarget || err == errBelowTarget
+}
+
+func horizonError(err error) error {
+	switch err {
+	case errAboveTarget:
+		return ErrAlwaysAbove
+	case errBelowTarget:
+		return ErrAlwaysBelow
+	}
+	return err
+}
+
 // hourAngle returns the signed hour angle in radians for a corrected zenith in degrees.
 func hourAngle(latitude, declination, zenith, correction float64, direction Direction, estimate bool) (float64, error) {
 	latitudeRad := radians(latitude)
@@ -121,18 +136,13 @@ func hourAngle(latitude, declination, zenith, correction float64, direction Dire
 	if estimate {
 		h = max(-1, min(1, h))
 	}
-	if zenith == horizonZenith {
-		if h > 1 {
-			return 0, ErrAlwaysBelow
-		}
-		if h < -1 {
-			return 0, ErrAlwaysAbove
-		}
+	if h > 1 {
+		return 0, errBelowTarget
+	}
+	if h < -1 {
+		return 0, errAboveTarget
 	}
 	hourAngle := math.Acos(h)
-	if math.IsNaN(hourAngle) {
-		return 0, ErrElevationNotReached
-	}
 	if direction == Setting {
 		hourAngle = -hourAngle
 	}
@@ -171,7 +181,8 @@ func solarLatitude(latitude float64) float64 {
 
 const minutesPerDay = 24 * 60
 
-func solarTransit(observer Observer, date time.Time, zenith float64, direction Direction, refraction Refraction) (time.Time, error) {
+func (observer Observer) solarTransit(date time.Time, elevation float64, direction Direction, refraction Refraction) (time.Time, error) {
+	zenith := 90 - elevation
 	latitude := solarLatitude(observer.Latitude)
 
 	correction := horizonDip(observer.Elevation)
@@ -211,7 +222,7 @@ func sameCalendarDay(t, date time.Time) bool {
 
 // transitOnDate also returns the solar day so both ends of a period
 // belong to the same rise or set, even across local midnight.
-func transitOnDate(observer Observer, date time.Time, zenith float64, direction Direction, event string, refraction Refraction) (time.Time, time.Time, error) {
+func (observer Observer) transitOnDate(date time.Time, elevation float64, direction Direction, event string, refraction Refraction) (time.Time, time.Time, error) {
 	if err := observer.Validate(); err != nil {
 		return time.Time{}, time.Time{}, err
 	}
@@ -221,7 +232,7 @@ func transitOnDate(observer Observer, date time.Time, zenith float64, direction 
 	var firstErr error
 	for _, days := range []int{0, -1, 1} {
 		solarDay := date.AddDate(0, 0, days)
-		at, err := solarTransit(observer, solarDay, zenith, direction, refraction)
+		at, err := observer.solarTransit(solarDay, elevation, direction, refraction)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
@@ -233,19 +244,26 @@ func transitOnDate(observer Observer, date time.Time, zenith float64, direction 
 		}
 	}
 	if firstErr == nil {
-		firstErr = fmt.Errorf("no %s on the specified date", event)
+		firstErr = fmt.Errorf("%s: %w", event, ErrNoEvent)
 	}
 	return time.Time{}, time.Time{}, firstErr
 }
 
-func periodOnDate(observer Observer, date time.Time, nightZenith, dayZenith float64, direction Direction, event string) (Interval, error) {
-	day, solarDay, err := transitOnDate(observer, date, dayZenith, direction, event, Apparent)
-	if err != nil {
-		return Interval{}, err
+func elevationError(err error) error {
+	if unreachable(err) {
+		return ErrElevationNotReached
 	}
-	night, err := solarTransit(observer, solarDay, nightZenith, direction, Apparent)
+	return err
+}
+
+func (observer Observer) periodOnDate(date time.Time, lower, upper float64, direction Direction, event string, upperError func(error) error) (Interval, error) {
+	day, solarDay, err := observer.transitOnDate(date, upper, direction, event, Apparent)
 	if err != nil {
-		return Interval{}, err
+		return Interval{}, upperError(err)
+	}
+	night, err := observer.solarTransit(solarDay, lower, direction, Apparent)
+	if err != nil {
+		return Interval{}, elevationError(err)
 	}
 	if direction == Rising {
 		return Interval{Start: night, End: day}, nil
