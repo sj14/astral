@@ -221,6 +221,9 @@ func TestSunset(t *testing.T) {
 }
 
 func TestNoon(t *testing.T) {
+	// Swiss Ephemeris 2.10.3, swe_time_equ at local apparent noon.
+	date := time.Date(2016, 12, 25, 12, 0, 0, 0, time.UTC)
+	almostEqualTime(t, london.Noon(date), date.Add(45*time.Second), 3*time.Second)
 	type args struct {
 		observer Observer
 		date     time.Time
@@ -254,10 +257,10 @@ func TestMidnight(t *testing.T) {
 		args args
 		want time.Time
 	}{
-		// want values from the Python astral 3.2 reference implementation
-		{args: args{observer: london, date: time.Date(2016, 2, 18, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 2, 18, 0, 14, 24, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2016, 10, 26, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 10, 25, 23, 44, 19, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2016, 9, 15, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 9, 14, 23, 55, 22, 0, time.UTC)},
+		// Swiss Ephemeris 2.10.3, swe_time_equ at local apparent midnight.
+		{args: args{observer: london, date: time.Date(2016, 2, 18, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 2, 18, 0, 14, 28, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2016, 10, 26, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 10, 25, 23, 44, 26, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2016, 9, 15, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 9, 14, 23, 55, 41, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

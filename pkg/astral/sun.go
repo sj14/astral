@@ -59,8 +59,7 @@ func (o Observer) solarDay(date time.Time) (time.Time, time.Time) {
 	y, m, d := date.Date()
 	day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 	noonAt := func(day time.Time) time.Time {
-		minutes := 720 - 4*o.Longitude - equationOfTime(julianCentury(JulianDay(day)))
-		return day.Add(minutesToDuration(minutes).Truncate(time.Second)).In(date.Location())
+		return o.transit(day.Add(12*time.Hour)).In(date.Location())
 	}
 	noon := noonAt(day)
 	if !sameCalendarDay(noon, date) {
@@ -77,9 +76,17 @@ func (o Observer) solarDay(date time.Time) (time.Time, time.Time) {
 // Midnight returns solar midnight near the start of date, possibly on the previous day.
 func (o Observer) Midnight(date time.Time) time.Time {
 	day, _ := o.solarDay(date)
-	jc := julianCentury(JulianDay(day) + 1 - o.Longitude/360)
-	minutes := -4*o.Longitude - equationOfTime(jc)
-	return day.Add(minutesToDuration(minutes).Truncate(time.Second)).In(date.Location())
+	return o.transit(day).In(date.Location())
+}
+
+// Evaluate the equation of time at the estimated transit itself.
+func (o Observer) transit(utc time.Time) time.Time {
+	mean := utc.Add(minutesToDuration(-4 * o.Longitude))
+	at := mean
+	for range 2 {
+		at = mean.Add(-minutesToDuration(equationOfTime(julianCentury(JulianDay(at)))))
+	}
+	return at.Round(time.Second)
 }
 
 // SunPosition returns the Sun's position at the supplied instant.
