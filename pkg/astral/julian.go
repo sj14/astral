@@ -31,7 +31,7 @@ func julianMidnight(date time.Time) float64 {
 	return jd
 }
 
-// Convert a Julian Day number to a Julian Century//
+// julianCentury returns Julian centuries since J2000.
 func julianCentury(jd float64) float64 {
 	return (jd - 2451545.0) / 36525.0
 }

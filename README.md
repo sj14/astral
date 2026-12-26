@@ -2,11 +2,40 @@
 
 ![Action](https://github.com/sj14/astral/workflows/Go/badge.svg)
 [![Go Report Card](https://goreportcard.com/badge/github.com/sj14/astral)](https://goreportcard.com/report/github.com/sj14/astral)
-[![GoDoc](https://godoc.org/github.com/sj14/astral?status.png)](https://godoc.org/github.com/sj14/astral)
+[![Go Reference](https://pkg.go.dev/badge/github.com/sj14/astral/pkg/astral.svg)](https://pkg.go.dev/github.com/sj14/astral/pkg/astral)
 
 Calculations for the position of the sun and moon.
 
 This is a Go port of the Python [astral](https://github.com/sffjunkie/astral) package.
+
+## Library
+
+Use the observer's time zone to get events for the local calendar date:
+
+```go
+package main
+
+import (
+    "fmt"
+    "log"
+    "time"
+
+    "github.com/sj14/astral/pkg/astral"
+)
+
+func main() {
+    berlin := astral.Observer{Latitude: 52.52, Longitude: 13.405, Elevation: 34}
+    loc, err := time.LoadLocation("Europe/Berlin")
+    if err != nil {
+        log.Fatal(err)
+    }
+    sunrise, err := astral.Sunrise(berlin, time.Now().In(loc))
+    if err != nil {
+        log.Fatal(err)
+    }
+    fmt.Println(sunrise)
+}
+```
 
 The `astral` package provides the means to calculate the following times of the sun:
 
@@ -21,7 +50,6 @@ The `astral` package provides the means to calculate the following times of the 
 * twilight
 * blue hour
 * golden hour
-* ~~rahukaalam~~ TODO
 
 plus solar azimuth and elevation at a specific latitude/longitude.
 `TimeAtElevation` includes atmospheric refraction by default. Use
@@ -40,7 +68,7 @@ available for astronomical calculations.
 
 ## CLI
 
-Besides the package for usage in you own programs, we also provide a tool for showing the data.
+The CLI displays a timeline of solar and lunar events.
 
 ![screenshot](screenshot.png)
 
@@ -55,7 +83,7 @@ brew install sj14/tap/astral
 #### Manually
 
 ```text
-go get -u github.com/sj14/astral/cmd/astral
+go install github.com/sj14/astral/cmd/astral@latest
 ```
 
 ### Usage
@@ -63,7 +91,7 @@ go get -u github.com/sj14/astral/cmd/astral
 ```text
 Usage of astral:
   -elev float
-        Elevation and/or distance to nearest obscuring feature in metres above/below the location.
+        Observer elevation in metres above sea level.
   -lat float
         Latitude of the observer. Northern latitudes should be positive.
   -long float

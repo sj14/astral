@@ -42,7 +42,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		timeFlag      = fs.String("time", time.Now().Format(time.RFC3339), "Day/time used for the calculation.")
 		latFlag       = fs.Float64("lat", 0, "Latitude of the observer. Northern latitudes should be positive.")
 		longFlag      = fs.Float64("long", 0, "Longitude of the observer. Eastern longitudes should be positive.")
-		elevationFlag = fs.Float64("elev", 0, "Elevation and/or distance to nearest obscuring feature in metres above/below the location")
+		elevationFlag = fs.Float64("elev", 0, "Observer elevation in metres above sea level.")
 		versionFlag   = fs.Bool("version", false, fmt.Sprintf("Print version information of this release (%v).", version))
 	)
 	if err := fs.Parse(args); err != nil {
