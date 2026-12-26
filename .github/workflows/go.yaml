@@ -12,26 +12,16 @@ on:
   pull_request:
     paths: *go-paths
 jobs:
-  minimum:
-    name: Test minimum Go version
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.mod
-      - run: go test ./...
   build:
     name: Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out code into the Go module directory
         uses: actions/checkout@v7
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: stable
+          go-version-file: go.mod
           cache-dependency-path: go.mod
       - name: Check module files
         run: go mod tidy -diff
