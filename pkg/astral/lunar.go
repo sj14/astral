@@ -14,7 +14,7 @@ func MeanSiderealTime(at time.Time, longitude float64) float64 {
 
 // Meeus, Astronomical Algorithms, eq. 12.4.
 func meanSiderealTime(jd, longitude float64) float64 {
-	t := jday_to_jcentury(jd)
+	t := julianCentury(jd)
 	greenwich := 280.46061837 + 360.98564736629*(jd-2451545) + t*t*(0.000387933-t/38710000)
 	return properAngle(greenwich + longitude)
 }
@@ -81,11 +81,11 @@ func moonPosition(observer Observer, at time.Time) lunarPosition {
 	// The lunar ephemeris uses terrestrial time. Approximate TT-UTC for modern dates.
 	const ttOffset = 69.184 / 86400
 	jde := jd + ttOffset
-	t := jday_to_jcentury(jde)
+	t := julianCentury(jde)
 	lon, lat, distance := lunarCoordinates(t)
 
 	// Rotate from ecliptic to equatorial coordinates (Meeus, 13.3–13.4).
-	sinOb, cosOb := math.Sincos(radians(mean_obliquity_of_ecliptic(t)))
+	sinOb, cosOb := math.Sincos(radians(meanObliquityOfEcliptic(t)))
 	sinLon, cosLon := math.Sincos(lon)
 	sinBeta, cosBeta := math.Sincos(lat)
 	ra := math.Atan2(sinLon*cosOb-math.Tan(lat)*sinOb, cosLon)
@@ -150,7 +150,7 @@ func moonEvent(observer Observer, date time.Time, rising bool) (time.Time, error
 	end := time.Date(year, month, day+1, 0, 0, 0, 0, date.Location())
 	const horizonRefraction = 34.0 / 60 // degrees
 	const moonRadius = 1737.4           // km
-	dip := adjust_to_horizon(observer.Elevation)
+	dip := horizonDip(observer.Elevation)
 	// Orient both searches so that the requested crossing goes from negative
 	// to positive. The upper limb is one angular radius above the center.
 	height := func(at time.Time) float64 {

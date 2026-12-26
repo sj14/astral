@@ -61,7 +61,7 @@ func TestJulianDayToCentury(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := jday_to_jcentury(tt.args.date)
+			got := julianCentury(tt.args.date)
 			almostEqualFloat(t, tt.want, got, 0.000000001)
 		})
 	}
