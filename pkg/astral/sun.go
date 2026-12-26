@@ -10,6 +10,14 @@ import (
 // Using 32 arc minutes as sun's apparent diameter
 const horizonZenith = 90 + 32.0/(60.0*2.0)
 
+// Refraction selects whether a solar calculation includes atmospheric refraction.
+type Refraction bool
+
+const (
+	Geometric Refraction = false // Exclude atmospheric refraction.
+	Apparent  Refraction = true  // Apply standard atmospheric refraction.
+)
+
 // SunDirection selects the rising or setting part of the solar day.
 type SunDirection int
 
@@ -29,19 +37,19 @@ const (
 // in degrees, including atmospheric refraction. Values above 90 select the
 // setting Sun at 180 minus the supplied elevation.
 func TimeAtElevation(observer Observer, elevation float64, date time.Time, direction SunDirection) (time.Time, error) {
-	return TimeAtElevationWithRefraction(observer, elevation, date, direction, true)
+	return TimeAtElevationWithRefraction(observer, elevation, date, direction, Apparent)
 }
 
 // TimeAtElevationWithRefraction is like TimeAtElevation but allows callers
 // to disable atmospheric refraction for a geometric elevation.
-func TimeAtElevationWithRefraction(observer Observer, elevation float64, date time.Time, direction SunDirection, withRefraction bool) (time.Time, error) {
+func TimeAtElevationWithRefraction(observer Observer, elevation float64, date time.Time, direction SunDirection, refraction Refraction) (time.Time, error) {
 	if elevation > 90.0 {
 		elevation = 180.0 - elevation
 		direction = SunDirectionSetting
 	}
 
 	zenith := 90 - elevation
-	t, err := transitOnDate(observer, date, zenith, direction, "solar elevation", withRefraction)
+	t, err := transitOnDate(observer, date, zenith, direction, "solar elevation", refraction)
 	if errors.Is(err, ErrElevationNotReached) {
 		return time.Time{}, fmt.Errorf("%w: sun never reaches %v degrees", err, elevation)
 	}
@@ -63,7 +71,7 @@ func Midnight(observer Observer, date time.Time) time.Time {
 }
 
 // ZenithAndAzimuth returns the solar zenith and clockwise bearing from north in degrees.
-func ZenithAndAzimuth(observer Observer, at time.Time, withRefraction bool) (float64, float64) {
+func ZenithAndAzimuth(observer Observer, at time.Time, refraction Refraction) (float64, float64) {
 	latitude := solarLatitude(observer.Latitude)
 	longitude := observer.Longitude
 
@@ -98,32 +106,32 @@ func ZenithAndAzimuth(observer Observer, at time.Time, withRefraction bool) (flo
 	if azimuth < 0.0 {
 		azimuth = azimuth + 360.0
 	}
-	if withRefraction {
+	if refraction == Apparent {
 		zenith -= refractionAtZenith(zenith)
 	}
 	return zenith, azimuth
 }
 
 // Zenith returns the solar zenith angle in degrees.
-func Zenith(observer Observer, at time.Time, withRefraction bool) float64 {
-	zenith, _ := ZenithAndAzimuth(observer, at, withRefraction)
+func Zenith(observer Observer, at time.Time, refraction Refraction) float64 {
+	zenith, _ := ZenithAndAzimuth(observer, at, refraction)
 	return zenith
 }
 
 // Azimuth returns the solar bearing in degrees clockwise from north.
 func Azimuth(observer Observer, at time.Time) float64 {
-	_, azimuth := ZenithAndAzimuth(observer, at, true)
+	_, azimuth := ZenithAndAzimuth(observer, at, Apparent)
 	return azimuth
 }
 
 // Elevation returns the solar angle in degrees above the horizontal.
-func Elevation(observer Observer, at time.Time, withRefraction bool) float64 {
-	return 90.0 - Zenith(observer, at, withRefraction)
+func Elevation(observer Observer, at time.Time, refraction Refraction) float64 {
+	return 90.0 - Zenith(observer, at, refraction)
 }
 
 // Dawn returns the time the rising Sun reaches depression degrees below the horizon.
 func Dawn(observer Observer, date time.Time, depression float64) (time.Time, error) {
-	t, err := transitOnDate(observer, date, 90.0+depression, SunDirectionRising, "dawn", true)
+	t, err := transitOnDate(observer, date, 90.0+depression, SunDirectionRising, "dawn", Apparent)
 	if errors.Is(err, ErrElevationNotReached) {
 		return t, fmt.Errorf("%w: sun never reaches %v degrees below the horizon", err, depression)
 	}
@@ -143,17 +151,17 @@ var (
 
 // Sunrise returns sunrise on date, or ErrAlwaysAbove or ErrAlwaysBelow for polar conditions.
 func Sunrise(observer Observer, date time.Time) (time.Time, error) {
-	return transitOnDate(observer, date, horizonZenith, SunDirectionRising, "sunrise", true)
+	return transitOnDate(observer, date, horizonZenith, SunDirectionRising, "sunrise", Apparent)
 }
 
 // Sunset returns sunset on date, or ErrAlwaysAbove or ErrAlwaysBelow for polar conditions.
 func Sunset(observer Observer, date time.Time) (time.Time, error) {
-	return transitOnDate(observer, date, horizonZenith, SunDirectionSetting, "sunset", true)
+	return transitOnDate(observer, date, horizonZenith, SunDirectionSetting, "sunset", Apparent)
 }
 
 // Dusk returns the time the setting Sun reaches depression degrees below the horizon.
 func Dusk(observer Observer, date time.Time, depression float64) (time.Time, error) {
-	t, err := transitOnDate(observer, date, 90.0+depression, SunDirectionSetting, "dusk", true)
+	t, err := transitOnDate(observer, date, 90.0+depression, SunDirectionSetting, "dusk", Apparent)
 	if errors.Is(err, ErrElevationNotReached) {
 		return t, fmt.Errorf("%w: sun never reaches %v degrees below the horizon", err, depression)
 	}
