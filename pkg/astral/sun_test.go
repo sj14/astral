@@ -20,28 +20,16 @@ func nextEvent(t *testing.T, obs Observer, dt time.Time, event func(observer Obs
 	return dt
 }
 
-func absDuration(n time.Duration) time.Duration {
-	if n < 0 {
-		return -n
-	}
-	return n
-}
-
-func diff(t1, t2 time.Time) time.Duration {
-	return absDuration(t1.Sub(t2))
-}
-
-// TODO: this should probably have an own test
 func almostEqualTime(t *testing.T, t1, t2 time.Time, allowedDiff time.Duration) {
 	t.Helper()
-	if d := diff(t1, t2); d > allowedDiff {
+	if d := t1.Sub(t2).Abs(); d > allowedDiff {
 		t.Fatalf("diff: %q, t1 %q, t2 %q\n", d, t1, t2)
 	}
 }
 
 func almostEqualFloat(t *testing.T, f1, f2, allowedDiff float64) {
 	t.Helper()
-	if abs := math.Abs(f1 - f2); abs > allowedDiff {
+	if abs := math.Abs(f1 - f2); math.IsNaN(abs) || abs > allowedDiff {
 		t.Fatalf("diff: %f, f1 %f, f2 %f\n", abs, f1, f2)
 	}
 }
@@ -152,7 +140,7 @@ func TestDusk(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := Dusk(tt.args.observer, tt.args.date, tt.args.depression)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("Dusk() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, got, tt.want, 60*time.Second)
@@ -186,7 +174,7 @@ func TestSunrise(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := Sunrise(tt.args.observer, tt.args.date)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("Sunrise() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, got, tt.want, 60*time.Second)
@@ -224,7 +212,7 @@ func TestSunset(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := Sunset(tt.args.observer, tt.args.date)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("Sunset() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, got, tt.want, 60*time.Second)
@@ -358,7 +346,7 @@ func TestTwilight(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start, end, err := Twilight(tt.args.observer, tt.args.date, tt.args.direction)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("Twilight() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, start, tt.wantStart, 60*time.Second)
@@ -482,13 +470,19 @@ func TestTimeAtElevation(t *testing.T) {
 		// Setting
 		{args: args{direction: SunDirectionSetting, elevation: 14, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 13, 20, 0, 0, time.UTC)},
 		// Error
-		{wantErr: true, args: args{direction: SunDirectionRising, elevation: 20, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 6, 0, 0, 0, time.UTC)},
+		{wantErr: true, args: args{direction: SunDirectionRising, elevation: 20, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := TimeAtElevation(tt.args.observer, tt.args.elevation, tt.args.date, tt.args.direction)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("TimeAtElevation() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if tt.wantErr {
+				if !errors.Is(err, ErrElevationNotReached) || !got.IsZero() {
+					t.Fatalf("got %v, %v; want zero time and ErrElevationNotReached", got, err)
+				}
 				return
 			}
 			almostEqualTime(t, got, tt.want, 180*time.Second)
@@ -514,7 +508,7 @@ func TestDaylight(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gotStart, gotEnd, err := Daylight(tt.args.observer, tt.args.date)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("Daylight() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, gotStart, tt.wantStart, 60*time.Second)
@@ -541,7 +535,7 @@ func TestNight(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gotStart, gotEnd, err := Night(tt.args.observer, tt.args.date)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("Night() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, gotStart, tt.wantStart, 90*time.Second)
@@ -574,7 +568,7 @@ func TestGoldenHour(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gotStart, gotEnd, err := GoldenHour(tt.args.observer, tt.args.date, tt.args.direction)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("GoldenHour() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, gotStart, tt.wantStart, 90*time.Second)
@@ -607,7 +601,7 @@ func TestBlueHour(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gotStart, gotEnd, err := BlueHour(tt.args.observer, tt.args.date, tt.args.direction)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("BlueHour() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, gotStart, tt.wantStart, 90*time.Second)
