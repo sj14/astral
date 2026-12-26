@@ -64,13 +64,7 @@ func Midnight(observer Observer, date time.Time) time.Time {
 
 // ZenithAndAzimuth returns the solar zenith and clockwise bearing from north in degrees.
 func ZenithAndAzimuth(observer Observer, at time.Time, withRefraction bool) (float64, float64) {
-	latitude := observer.Latitude
-
-	if observer.Latitude > 89.8 {
-		latitude = 89.8
-	} else if observer.Latitude < -89.8 {
-		latitude = -89.8
-	}
+	latitude := solarLatitude(observer.Latitude)
 	longitude := observer.Longitude
 
 	utc := at.UTC()
@@ -79,56 +73,26 @@ func ZenithAndAzimuth(observer Observer, at time.Time, withRefraction bool) (flo
 	solarDec := sunDeclination(t)
 	eqTime := equationOfTime(t)
 
-	solarTimeFix := eqTime - (4.0 * -longitude)
-	trueSolarTime := float64(utc.Hour())*60.0 + float64(utc.Minute()) + float64(utc.Second())/60.0 + solarTimeFix
-	//    in minutes as a float, fractional part is seconds
-
-	for trueSolarTime > 1440 {
-		trueSolarTime = trueSolarTime - 1440
-	}
-
-	angle := trueSolarTime/4.0 - 180.0
-	//    Thanks to Louis Schwarzmayr for the next line:
-	if angle < -180 {
-		angle = angle + 360.0
-	}
-
-	hourAngleRad := radians(angle)
-
-	csz := math.Sin(radians(latitude))*math.Sin(radians(solarDec)) + math.Cos(radians(latitude))*math.Cos(radians(solarDec))*math.Cos(hourAngleRad)
-
-	if csz > 1.0 {
-		csz = 1.0
-	} else if csz < -1.0 {
-		csz = -1.0
-	}
-
-	zenith := degrees(math.Acos(csz))
-
-	azDenom := math.Cos(radians(latitude)) * math.Sin(radians(zenith))
-
+	solarTimeFix := eqTime + 4*longitude
+	minutes := float64(utc.Hour()*60+utc.Minute()) + float64(utc.Second())/60
+	angle := properAngle((minutes+solarTimeFix)/4) - 180
+	sinLat, cosLat := math.Sincos(radians(latitude))
+	sinDec, cosDec := math.Sincos(radians(solarDec))
+	cosZenith := sinLat*sinDec + cosLat*cosDec*math.Cos(radians(angle))
+	cosZenith = max(-1, min(1, cosZenith))
+	zenith := degrees(math.Acos(cosZenith))
+	azDenom := cosLat * math.Sin(radians(zenith))
 	azimuth := 0.0
 	if math.Abs(azDenom) > 0.001 {
-		azRad := ((math.Sin(radians(latitude)) * math.Cos(radians(zenith))) - math.Sin(radians(solarDec))) / azDenom
-
-		if math.Abs(azRad) > 1.0 {
-			if azRad < 0 {
-				azRad = -1.0
-			} else {
-				azRad = 1.0
-			}
-		}
+		azRad := (sinLat*cosZenith - sinDec) / azDenom
+		azRad = max(-1, min(1, azRad))
 		azimuth = 180.0 - degrees(math.Acos(azRad))
 
 		if angle > 0.0 {
 			azimuth = -azimuth
 		}
-	} else {
-		if latitude > 0.0 {
-			azimuth = 180.0
-		} else {
-			azimuth = 0.0
-		}
+	} else if latitude > 0 {
+		azimuth = 180
 	}
 
 	if azimuth < 0.0 {

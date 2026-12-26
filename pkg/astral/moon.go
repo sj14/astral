@@ -13,7 +13,7 @@ import (
 func MoonPhase(date time.Time) float64 {
 	jd := JulianDay(date)
 	DT := math.Pow((jd-2382148), 2) / (41048480 * 86400)
-	T := (jd + DT - 2451545.0) / 36525
+	T := julianCentury(jd + DT)
 	T2 := math.Pow(T, 2)
 	T3 := math.Pow(T, 3)
 	D := 297.85 + (445267.1115 * T) - (0.0016300 * T2) + (T3 / 545868)
