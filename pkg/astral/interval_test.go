@@ -22,7 +22,7 @@ func TestSolarIntervals(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for name, interval := range map[string]func(Observer, time.Time) (time.Time, time.Time, error){
-				"daylight": Daylight, "night": Night, "sunset to sunrise": SunsetToSunrise,
+				"daylight": Daylight, "civil night": CivilNight, "sunset to sunrise": SunsetToSunrise,
 			} {
 				start, end, err := interval(tc.observer, tc.date)
 				if err != nil || !sameCalendarDay(start, tc.date) || end.Sub(start) < 6*time.Hour || end.Sub(start) > 18*time.Hour {

@@ -14,14 +14,14 @@ func TestPositionInvariants(t *testing.T) {
 		for hour := 0; hour < 24; hour++ {
 			at := time.Date(2026, 3, 20, hour, 0, 0, 0, time.UTC)
 			local := at.In(zone)
-			check := func(body string, z, az, el, localAz float64) {
+			check := func(body string, p, localPosition Position) {
 				t.Helper()
-				if !(az >= 0 && az < 360 && az == localAz && math.Abs(z+el-90) < 1e-10) {
-					t.Errorf("%s at %v latitude %v: zenith %v, elevation %v, bearings %v/%v", body, at, lat, z, el, az, localAz)
+				if p != localPosition || !(p.Azimuth >= 0 && p.Azimuth < 360 && math.Abs(p.Elevation) <= 90) {
+					t.Errorf("%s at %v latitude %v: UTC %+v, local %+v", body, at, lat, p, localPosition)
 				}
 			}
-			check("Sun", Zenith(o, at, Apparent), Azimuth(o, at), Elevation(o, local, Apparent), Azimuth(o, local))
-			check("Moon", MoonZenith(o, at), MoonAzimuth(o, at), MoonElevation(o, local), MoonAzimuth(o, local))
+			check("Sun", SunPosition(o, at, Apparent), SunPosition(o, local, Apparent))
+			check("Moon", MoonPosition(o, at), MoonPosition(o, local))
 		}
 	}
 }
@@ -58,10 +58,10 @@ func BenchmarkSunrise(b *testing.B) {
 	}
 }
 
-func BenchmarkZenithAndAzimuth(b *testing.B) {
+func BenchmarkSunPosition(b *testing.B) {
 	at := time.Date(2026, 3, 20, 12, 0, 0, 0, time.UTC)
 	for b.Loop() {
-		ZenithAndAzimuth(london, at, Apparent)
+		SunPosition(london, at, Apparent)
 	}
 }
 
@@ -75,6 +75,6 @@ func BenchmarkMoonrise(b *testing.B) {
 func BenchmarkMoonPosition(b *testing.B) {
 	at := time.Date(2026, 3, 20, 12, 0, 0, 0, time.UTC)
 	for b.Loop() {
-		moonPosition(london, at)
+		MoonPosition(london, at)
 	}
 }

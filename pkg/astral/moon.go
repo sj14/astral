@@ -44,20 +44,10 @@ func MoonPhaseDescription(x float64) (string, error) {
 	return names[index%len(names)], nil
 }
 
-// MoonAzimuth returns the Moon's bearing in degrees clockwise from north.
-func MoonAzimuth(observer Observer, at time.Time) float64 {
-	return moonPosition(observer, at).azimuth
-}
-
-// MoonElevation returns the geometric elevation of the Moon's center in
-// degrees above the horizontal, without atmospheric refraction.
-func MoonElevation(observer Observer, at time.Time) float64 {
-	return moonPosition(observer, at).elevation
-}
-
-// MoonZenith returns the Moon's geometric zenith angle in degrees.
-func MoonZenith(observer Observer, at time.Time) float64 {
-	return 90 - MoonElevation(observer, at)
+// MoonPosition returns the Moon's geometric position at the supplied instant,
+// including parallax and excluding atmospheric refraction.
+func MoonPosition(observer Observer, at time.Time) Position {
+	return moonPosition(observer, at).Position
 }
 
 // ErrNoMoonrise and ErrNoMoonset indicate that the corresponding event

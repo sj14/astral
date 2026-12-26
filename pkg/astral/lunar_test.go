@@ -102,10 +102,11 @@ func TestMoonPosition(t *testing.T) {
 	// JPL Horizons, Moon (301), Greenwich (0 E, 51.48 N), airless AZ/EL.
 	at := time.Date(2024, 4, 8, 12, 0, 0, 0, time.UTC)
 	observer := Observer{Latitude: 51.48}
+	position := MoonPosition(observer, at)
 	for name, pair := range map[string][2]float64{
-		"azimuth":   {MoonAzimuth(observer, at), 184.213379},
-		"elevation": {MoonElevation(observer, at), 43.778549},
-		"zenith":    {MoonZenith(observer, at), 90 - 43.778549},
+		"azimuth":   {position.Azimuth, 184.213379},
+		"elevation": {position.Elevation, 43.778549},
+		"zenith":    {position.Zenith(), 90 - 43.778549},
 	} {
 		if !(math.Abs(pair[0]-pair[1]) < 0.02) {
 			t.Errorf("%s = %v, want %v", name, pair[0], pair[1])

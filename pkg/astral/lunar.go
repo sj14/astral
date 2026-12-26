@@ -71,8 +71,8 @@ func lunarCoordinates(t float64) (longitude, latitude, distance float64) {
 }
 
 type lunarPosition struct {
-	azimuth, elevation float64 // degrees
-	distance           float64 // km from the observer
+	Position
+	distance float64 // km from the observer
 }
 
 func moonPosition(observer Observer, at time.Time) lunarPosition {
@@ -102,9 +102,11 @@ func moonPosition(observer Observer, at time.Time) lunarPosition {
 	up := distance*(sinLat*sinDec+cosLat*cosDec*cosHour) - earthRadius - observer.Elevation/1000
 	horizontal := math.Hypot(east, north)
 	return lunarPosition{
-		azimuth:   properAngle(degrees(math.Atan2(east, north))),
-		elevation: degrees(math.Atan2(up, horizontal)),
-		distance:  math.Hypot(horizontal, up),
+		Position: Position{
+			Azimuth:   properAngle(degrees(math.Atan2(east, north))),
+			Elevation: degrees(math.Atan2(up, horizontal)),
+		},
+		distance: math.Hypot(horizontal, up),
 	}
 }
 
@@ -120,7 +122,7 @@ func moonEvent(observer Observer, date time.Time, rising bool) (time.Time, error
 	height := func(at time.Time) float64 {
 		p := moonPosition(observer, at)
 		radius := degrees(math.Asin(moonRadius / p.distance))
-		h := p.elevation + radius + horizonRefraction + dip
+		h := p.Elevation + radius + horizonRefraction + dip
 		if !rising {
 			return -h
 		}
