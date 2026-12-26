@@ -664,7 +664,7 @@ func TestBlueHour(t *testing.T) {
 	}
 }
 
-func TestAdjustToHorizon(t *testing.T) {
+func TestHorizonDip(t *testing.T) {
 	type args struct {
 		elevation float64
 	}
@@ -678,7 +678,7 @@ func TestAdjustToHorizon(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := adjust_to_horizon(tt.args.elevation)
+			got := horizonDip(tt.args.elevation)
 			almostEqualFloat(t, got, tt.want, 0.0000000000001)
 		})
 	}

@@ -38,84 +38,84 @@ type Observer struct {
 }
 
 // Convert a floating point number of minutes to a time.Duration
-func minutes_to_timedelta(minutes float64) time.Duration {
+func minutesToDuration(minutes float64) time.Duration {
 	nanoseconds := time.Duration(minutes * 60000000000)
 	return nanoseconds
 }
 
 // Calculate the geometric mean longitude of the sun//
-func geom_mean_long_sun(juliancentury float64) float64 {
-	l0 := 280.46646 + juliancentury*(36000.76983+0.0003032*juliancentury)
+func sunMeanLongitude(jc float64) float64 {
+	l0 := 280.46646 + jc*(36000.76983+0.0003032*jc)
 	return math.Mod(l0, 360)
 }
 
 // Calculate the geometric mean anomaly of the sun//
-func geom_mean_anomaly_sun(juliancentury float64) float64 {
-	return 357.52911 + juliancentury*(35999.05029-0.0001537*juliancentury)
+func sunMeanAnomaly(jc float64) float64 {
+	return 357.52911 + jc*(35999.05029-0.0001537*jc)
 }
 
 // Calculate the eccentricity of Earth's orbit//
-func eccentric_location_earth_orbit(juliancentury float64) float64 {
-	return 0.016708634 - juliancentury*(0.000042037+0.0000001267*juliancentury)
+func earthOrbitEccentricity(jc float64) float64 {
+	return 0.016708634 - jc*(0.000042037+0.0000001267*jc)
 }
 
 // Calculate the equation of the center of the sun//
-func sun_eq_of_center(juliancentury float64) float64 {
-	m := geom_mean_anomaly_sun(juliancentury)
+func sunEquationOfCenter(jc float64) float64 {
+	m := sunMeanAnomaly(jc)
 
 	mrad := radians(m)
 	sinm := math.Sin(mrad)
 	sin2m := math.Sin(mrad + mrad)
 	sin3m := math.Sin(mrad + mrad + mrad)
 
-	c := sinm*(1.914602-juliancentury*(0.004817+0.000014*juliancentury)) + sin2m*(0.019993-0.000101*juliancentury) + sin3m*0.000289
+	c := sinm*(1.914602-jc*(0.004817+0.000014*jc)) + sin2m*(0.019993-0.000101*jc) + sin3m*0.000289
 	return c
 }
 
 // Calculate the sun's true longitude//
-func sun_true_long(juliancentury float64) float64 {
-	l0 := geom_mean_long_sun(juliancentury)
-	c := sun_eq_of_center(juliancentury)
+func sunTrueLongitude(jc float64) float64 {
+	l0 := sunMeanLongitude(jc)
+	c := sunEquationOfCenter(jc)
 
 	return l0 + c
 }
 
 // Calculate the sun's true anomaly//
-// func sun_true_anomoly(juliancentury float64) float64 {
-// 	m := geom_mean_anomaly_sun(juliancentury)
-// 	c := sun_eq_of_center(juliancentury)
+// func sun_true_anomoly(jc float64) float64 {
+// 	m := sunMeanAnomaly(jc)
+// 	c := sunEquationOfCenter(jc)
 // 	return m + c
 // }
 
-// func sun_rad_vector(juliancentury float64) float64 {
-// 	v := sun_true_anomoly(juliancentury)
-// 	e := eccentric_location_earth_orbit(juliancentury)
+// func sun_rad_vector(jc float64) float64 {
+// 	v := sun_true_anomoly(jc)
+// 	e := earthOrbitEccentricity(jc)
 // 	return (1.000001018 * (1 - e*e)) / (1 + e*math.Cos(radians(v)))
 // }
 
-func sun_apparent_long(juliancentury float64) float64 {
-	true_long := sun_true_long(juliancentury)
+func sunApparentLongitude(jc float64) float64 {
+	trueLongitude := sunTrueLongitude(jc)
 
-	omega := 125.04 - 1934.136*juliancentury
-	return true_long - 0.00569 - 0.00478*math.Sin(radians(omega))
+	omega := 125.04 - 1934.136*jc
+	return trueLongitude - 0.00569 - 0.00478*math.Sin(radians(omega))
 }
 
-func mean_obliquity_of_ecliptic(juliancentury float64) float64 {
-	seconds := 21.448 - juliancentury*(46.815+juliancentury*(0.00059-juliancentury*(0.001813)))
+func meanObliquityOfEcliptic(jc float64) float64 {
+	seconds := 21.448 - jc*(46.815+jc*(0.00059-jc*(0.001813)))
 	return 23.0 + (26.0+(seconds/60.0))/60.0
 }
 
-func obliquity_correction(juliancentury float64) float64 {
-	e0 := mean_obliquity_of_ecliptic(juliancentury)
+func obliquityCorrection(jc float64) float64 {
+	e0 := meanObliquityOfEcliptic(jc)
 
-	omega := 125.04 - 1934.136*juliancentury
+	omega := 125.04 - 1934.136*jc
 	return e0 + 0.00256*math.Cos(radians(omega))
 }
 
 // Calculate the sun's right ascension
-// func sun_rt_ascension(juliancentury float64) float64 {
-// 	oc := obliquity_correction(juliancentury)
-// 	al := sun_apparent_long(juliancentury)
+// func sun_rt_ascension(jc float64) float64 {
+// 	oc := obliquityCorrection(jc)
+// 	al := sunApparentLongitude(jc)
 
 // 	tananum := math.Cos(radians(oc)) * math.Sin(radians(al))
 // 	tanadenom := math.Cos(radians(al))
@@ -123,26 +123,26 @@ func obliquity_correction(juliancentury float64) float64 {
 // }
 
 // Calculate the sun's declination
-func sun_declination(juliancentury float64) float64 {
-	e := obliquity_correction(juliancentury)
-	lambd := sun_apparent_long(juliancentury)
+func sunDeclination(jc float64) float64 {
+	e := obliquityCorrection(jc)
+	lambd := sunApparentLongitude(jc)
 
 	sint := math.Sin(radians(e)) * math.Sin(radians(lambd))
 	return degrees(math.Asin(sint))
 }
 
-func var_y(juliancentury float64) float64 {
-	epsilon := obliquity_correction(juliancentury)
+func obliquityFactor(jc float64) float64 {
+	epsilon := obliquityCorrection(jc)
 	y := math.Tan(radians(epsilon) / 2.0)
 	return y * y
 }
 
-func eq_of_time(juliancentury float64) float64 {
-	l0 := geom_mean_long_sun(juliancentury)
-	e := eccentric_location_earth_orbit(juliancentury)
-	m := geom_mean_anomaly_sun(juliancentury)
+func equationOfTime(jc float64) float64 {
+	l0 := sunMeanLongitude(jc)
+	e := earthOrbitEccentricity(jc)
+	m := sunMeanAnomaly(jc)
 
-	y := var_y(juliancentury)
+	y := obliquityFactor(jc)
 
 	sin2l0 := math.Sin(2.0 * radians(l0))
 	sinm := math.Sin(radians(m))
@@ -150,9 +150,9 @@ func eq_of_time(juliancentury float64) float64 {
 	sin4l0 := math.Sin(4.0 * radians(l0))
 	sin2m := math.Sin(2.0 * radians(m))
 
-	Etime := y*sin2l0 - 2.0*e*sinm + 4.0*e*y*sinm*cos2l0 - 0.5*y*y*sin4l0 - 1.25*e*e*sin2m
+	equation := y*sin2l0 - 2.0*e*sinm + 4.0*e*y*sinm*cos2l0 - 0.5*y*y*sin4l0 - 1.25*e*e*sin2m
 
-	return degrees(Etime) * 4.0
+	return degrees(equation) * 4.0
 }
 
 // Calculate the hour angle of the sun
@@ -169,12 +169,12 @@ func eq_of_time(juliancentury float64) float64 {
 // Raises:
 //
 //	ValueError
-func hour_angle(latitude, declination, zenith, correction float64, direction SunDirection) (float64, error) {
-	latitude_rad := radians(latitude)
-	declination_rad := radians(declination)
-	zenith_rad := radians(zenith + correction)
+func hourAngle(latitude, declination, zenith, correction float64, direction SunDirection) (float64, error) {
+	latitudeRad := radians(latitude)
+	declinationRad := radians(declination)
+	zenithRad := radians(zenith + correction)
 
-	h := (math.Cos(zenith_rad) - math.Sin(latitude_rad)*math.Sin(declination_rad)) / (math.Cos(latitude_rad) * math.Cos(declination_rad))
+	h := (math.Cos(zenithRad) - math.Sin(latitudeRad)*math.Sin(declinationRad)) / (math.Cos(latitudeRad) * math.Cos(declinationRad))
 
 	// h is the cosine of the hour angle. Outside [-1, 1], the required
 	// altitude is above the daily maximum or below the daily minimum.
@@ -205,7 +205,7 @@ func hour_angle(latitude, declination, zenith, correction float64, direction Sun
 // Returns:
 //
 //	A number of degrees to add to adjust for the elevation of the observer
-func adjust_to_horizon(elevation float64) float64 {
+func horizonDip(elevation float64) float64 {
 
 	if elevation <= 0 {
 		return 0
@@ -233,7 +233,7 @@ func adjust_to_obscuring_feature(elevation0, elevation1 float64) float64 {
 }
 
 // Calculate the degrees of refraction of the sun due to the sun's elevation.
-func refraction_at_zenith(zenith float64) float64 {
+func refractionAtZenith(zenith float64) float64 {
 
 	elevation := 90 - zenith
 	if elevation >= 85.0 {
@@ -273,9 +273,9 @@ func solarTransit(observer Observer, date time.Time, zenith float64, direction S
 		latitude = -89.8
 	}
 
-	correction := adjust_to_horizon(observer.Elevation)
+	correction := horizonDip(observer.Elevation)
 	if !options.geometric {
-		correction += refraction_at_zenith(zenith + correction)
+		correction += refractionAtZenith(zenith + correction)
 	}
 
 	jd := julianMidnight(date)
@@ -283,16 +283,16 @@ func solarTransit(observer Observer, date time.Time, zenith float64, direction S
 	timeUTC := 0.0
 
 	for i := 0; i < 2; i++ {
-		jc := jday_to_jcentury(jd + adjustment)
-		solarDec := sun_declination(jc)
+		jc := julianCentury(jd + adjustment)
+		solarDec := sunDeclination(jc)
 
-		hourangle, err := hour_angle(latitude, solarDec, zenith, correction, direction)
+		angle, err := hourAngle(latitude, solarDec, zenith, correction, direction)
 		if err != nil {
 			return time.Time{}, err
 		}
 
-		delta := -observer.Longitude - degrees(hourangle)
-		offset := delta*4.0 - eq_of_time(jc)
+		delta := -observer.Longitude - degrees(angle)
+		offset := delta*4.0 - equationOfTime(jc)
 		if options.utcDay && offset < -720.0 {
 			offset += 1440
 		}
@@ -301,7 +301,7 @@ func solarTransit(observer Observer, date time.Time, zenith float64, direction S
 		adjustment = timeUTC / 1440.0
 	}
 
-	td := minutes_to_timedelta(timeUTC)
+	td := minutesToDuration(timeUTC)
 	dt := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC).Add(td).In(date.Location())
 	return dt, nil
 }
@@ -339,9 +339,9 @@ func TimeAtElevationWithRefraction(observer Observer, elevation float64, date ti
 //
 //	Date and time at which noon occurs.
 func Noon(observer Observer, date time.Time) time.Time {
-	jc := jday_to_jcentury(julianMidnight(date))
-	eqtime := eq_of_time(jc)
-	timeUTC := (720.0 - (4 * observer.Longitude) - eqtime) / 60.0
+	jc := julianCentury(julianMidnight(date))
+	eqTime := equationOfTime(jc)
+	timeUTC := (720.0 - (4 * observer.Longitude) - eqTime) / 60.0
 
 	hour := int(timeUTC)
 	minute := int((timeUTC - float64(hour)) * 60)
@@ -389,10 +389,10 @@ func Noon(observer Observer, date time.Time) time.Time {
 //	Date and time at which midnight occurs.
 func Midnight(observer Observer, date time.Time) time.Time {
 	jd := julianMidnight(date) + 0.5 // noon
-	newt := jday_to_jcentury(jd + 0.5 + -observer.Longitude/360.0)
+	newt := julianCentury(jd + 0.5 + -observer.Longitude/360.0)
 
-	eqtime := eq_of_time(newt)
-	timeUTC := (-observer.Longitude * 4.0) - eqtime
+	eqTime := equationOfTime(newt)
+	timeUTC := (-observer.Longitude * 4.0) - eqTime
 
 	timeUTC = timeUTC / 60.0
 	hour := int(timeUTC)
@@ -422,7 +422,7 @@ func Midnight(observer Observer, date time.Time) time.Time {
 	return time.Date(date.Year(), date.Month(), date.Day(), hour, minute, second, 0, time.UTC).In(date.Location())
 }
 
-func ZenithAndAzimuth(observer Observer, dateandtime time.Time, with_refraction bool) (float64, float64) {
+func ZenithAndAzimuth(observer Observer, at time.Time, withRefraction bool) (float64, float64) {
 	latitude := observer.Latitude
 
 	if observer.Latitude > 89.8 {
@@ -432,29 +432,29 @@ func ZenithAndAzimuth(observer Observer, dateandtime time.Time, with_refraction 
 	}
 	longitude := observer.Longitude
 
-	utc_datetime := dateandtime.UTC()
+	utc := at.UTC()
 
-	t := jday_to_jcentury(JulianDay(dateandtime))
-	solarDec := sun_declination(t)
-	eqtime := eq_of_time(t)
+	t := julianCentury(JulianDay(at))
+	solarDec := sunDeclination(t)
+	eqTime := equationOfTime(t)
 
-	solarTimeFix := eqtime - (4.0 * -longitude)
-	trueSolarTime := float64(utc_datetime.Hour())*60.0 + float64(utc_datetime.Minute()) + float64(utc_datetime.Second())/60.0 + solarTimeFix
+	solarTimeFix := eqTime - (4.0 * -longitude)
+	trueSolarTime := float64(utc.Hour())*60.0 + float64(utc.Minute()) + float64(utc.Second())/60.0 + solarTimeFix
 	//    in minutes as a float, fractional part is seconds
 
 	for trueSolarTime > 1440 {
 		trueSolarTime = trueSolarTime - 1440
 	}
 
-	hourangle := trueSolarTime/4.0 - 180.0
+	angle := trueSolarTime/4.0 - 180.0
 	//    Thanks to Louis Schwarzmayr for the next line:
-	if hourangle < -180 {
-		hourangle = hourangle + 360.0
+	if angle < -180 {
+		angle = angle + 360.0
 	}
 
-	harad := radians(hourangle)
+	hourAngleRad := radians(angle)
 
-	csz := math.Sin(radians(latitude))*math.Sin(radians(solarDec)) + math.Cos(radians(latitude))*math.Cos(radians(solarDec))*math.Cos(harad)
+	csz := math.Sin(radians(latitude))*math.Sin(radians(solarDec)) + math.Cos(radians(latitude))*math.Cos(radians(solarDec))*math.Cos(hourAngleRad)
 
 	if csz > 1.0 {
 		csz = 1.0
@@ -479,7 +479,7 @@ func ZenithAndAzimuth(observer Observer, dateandtime time.Time, with_refraction 
 		}
 		azimuth = 180.0 - degrees(math.Acos(azRad))
 
-		if hourangle > 0.0 {
+		if angle > 0.0 {
 			azimuth = -azimuth
 		}
 	} else {
@@ -493,8 +493,8 @@ func ZenithAndAzimuth(observer Observer, dateandtime time.Time, with_refraction 
 	if azimuth < 0.0 {
 		azimuth = azimuth + 360.0
 	}
-	if with_refraction {
-		zenith -= refraction_at_zenith(zenith)
+	if withRefraction {
+		zenith -= refractionAtZenith(zenith)
 	}
 	return zenith, azimuth
 }
@@ -502,14 +502,14 @@ func ZenithAndAzimuth(observer Observer, dateandtime time.Time, with_refraction 
 // Calculate the zenith angle of the sun.
 // Args:
 //     observer:    Observer to calculate the solar zenith for
-//     dateandtime: The date and time for which to calculate the angle.
-//     with_refraction: If True adjust zenith to take refraction into account
+//     at: The date and time for which to calculate the angle.
+//     withRefraction: If True adjust zenith to take refraction into account
 
 // Returns:
 //
 //	The zenith angle in degrees.
-func Zenith(observer Observer, dateandtime time.Time, with_refraction bool) float64 {
-	zenith, _ := ZenithAndAzimuth(observer, dateandtime, with_refraction)
+func Zenith(observer Observer, at time.Time, withRefraction bool) float64 {
+	zenith, _ := ZenithAndAzimuth(observer, at, withRefraction)
 	return zenith
 }
 
@@ -517,13 +517,13 @@ func Zenith(observer Observer, dateandtime time.Time, with_refraction bool) floa
 // Args:
 //
 //	observer:    Observer to calculate the solar azimuth for
-//	dateandtime: The date and time for which to calculate the angle.
+//	at: The date and time for which to calculate the angle.
 //
 // Returns:
 //
 //	The azimuth angle in degrees clockwise from North.
-func Azimuth(observer Observer, dateandtime time.Time) float64 {
-	_, azimuth := ZenithAndAzimuth(observer, dateandtime, true)
+func Azimuth(observer Observer, at time.Time) float64 {
+	_, azimuth := ZenithAndAzimuth(observer, at, true)
 	return azimuth
 }
 
@@ -531,14 +531,14 @@ func Azimuth(observer Observer, dateandtime time.Time) float64 {
 // Args:
 //
 //	observer:    Observer to calculate the solar elevation for
-//	dateandtime: The date and time for which to calculate the angle.
-//	with_refraction: If True adjust elevation to take refraction into account
+//	at: The date and time for which to calculate the angle.
+//	withRefraction: If True adjust elevation to take refraction into account
 //
 // Returns:
 //
 //	The elevation angle in degrees above the horizon.
-func Elevation(observer Observer, dateandtime time.Time, with_refraction bool) float64 {
-	return 90.0 - Zenith(observer, dateandtime, with_refraction)
+func Elevation(observer Observer, at time.Time, withRefraction bool) float64 {
+	return 90.0 - Zenith(observer, at, withRefraction)
 }
 
 // Calculate dawn time.
@@ -606,11 +606,11 @@ func transitOnDate(observer Observer, date time.Time, zenith float64, direction 
 	return t, nil
 }
 
-// period_on_date calculates the start and end time of the period in which the sun
+// periodOnDate calculates the start and end time of the period in which the sun
 // moves between nightZenith and dayZenith. The transit of dayZenith falls on the
 // requested date, the one of nightZenith belongs to the same rise or set of the sun
 // and can be on the adjacent day. event is used in the error message.
-func period_on_date(observer Observer, date time.Time, nightZenith, dayZenith float64, direction SunDirection, event string) (time.Time, time.Time, error) {
+func periodOnDate(observer Observer, date time.Time, nightZenith, dayZenith float64, direction SunDirection, event string) (time.Time, time.Time, error) {
 	var firstErr error
 
 	// The solar day can differ from the calendar day in date's location.
@@ -779,7 +779,7 @@ func Night(observer Observer, date time.Time) (time.Time, time.Time, error) {
 // ErrAlwaysAbove. If it crosses the horizon but never reaches -6 degrees,
 // Twilight returns ErrElevationNotReached.
 func Twilight(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
-	return period_on_date(observer, date, 90+6, horizonZenith, direction, "twilight")
+	return periodOnDate(observer, date, 90+6, horizonZenith, direction, "twilight")
 }
 
 // Returns the start and end times of the Golden Hour
@@ -804,7 +804,7 @@ func Twilight(observer Observer, date time.Time, direction SunDirection) (time.T
 //
 //	ValueError: if the sun does not transit the elevations -4 & +6 degrees
 func GoldenHour(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
-	return period_on_date(observer, date, 90+4, 90-6, direction, "golden hour")
+	return periodOnDate(observer, date, 90+4, 90-6, direction, "golden hour")
 }
 
 // Returns the start and end times of the Blue Hour
@@ -828,7 +828,7 @@ func GoldenHour(observer Observer, date time.Time, direction SunDirection) (time
 //
 //	ValueError: if the sun does not transit the elevations -4 & -6 degrees
 func BlueHour(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
-	return period_on_date(observer, date, 90+6, 90+4, direction, "blue hour")
+	return periodOnDate(observer, date, 90+6, 90+4, direction, "blue hour")
 }
 
 // TODO: not working correctly
