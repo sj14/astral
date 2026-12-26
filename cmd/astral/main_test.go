@@ -14,6 +14,16 @@ func runCLI(t *testing.T, args ...string) (stdout, stderr string, code int) {
 	return outBuf.String(), errBuf.String(), code
 }
 
+func TestParseTime(t *testing.T) {
+	at, err := parseTime("2026-03-29", "Europe/Berlin")
+	if err != nil || at.Format(time.RFC3339) != "2026-03-29T12:00:00+02:00" {
+		t.Fatalf("local noon: %v, %v", at, err)
+	}
+	if _, err := parseTime("2011-12-30", "Pacific/Apia"); err == nil {
+		t.Fatal("accepted a skipped calendar date")
+	}
+}
+
 func TestCLIOutput(t *testing.T) {
 	stdout, stderr, code := runCLI(t, "-lat", "51.58", "-long", "6.52", "-time", "2021-04-30T21:12:11+02:00")
 	if code != 0 {
@@ -102,6 +112,9 @@ func TestCLIOutputPolarDayOmitsSunriseSunset(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "Night-Time\tn/a") {
 		t.Errorf("expected Night-Time to be n/a, got:\n%s", stdout)
+	}
+	if !strings.Contains(stderr, "Daylight:") || !strings.Contains(stderr, "Night-Time:") {
+		t.Errorf("missing interval diagnostics: %s", stderr)
 	}
 	for _, unwanted := range []string{"Sunrise", "Sunset", "Dawn", "Dusk", "Golden Hour", "Rahukaalam"} {
 		if strings.Contains(stdout, unwanted) {
