@@ -20,7 +20,7 @@ func TestPositionInvariants(t *testing.T) {
 					t.Errorf("%s at %v latitude %v: zenith %v, elevation %v, bearings %v/%v", body, at, lat, z, el, az, localAz)
 				}
 			}
-			check("Sun", Zenith(o, at, true), Azimuth(o, at), Elevation(o, local, true), Azimuth(o, local))
+			check("Sun", Zenith(o, at, Apparent), Azimuth(o, at), Elevation(o, local, Apparent), Azimuth(o, local))
 			check("Moon", MoonZenith(o, at), MoonAzimuth(o, at), MoonElevation(o, local), MoonAzimuth(o, local))
 		}
 	}
@@ -61,7 +61,7 @@ func BenchmarkSunrise(b *testing.B) {
 func BenchmarkZenithAndAzimuth(b *testing.B) {
 	at := time.Date(2026, 3, 20, 12, 0, 0, 0, time.UTC)
 	for b.Loop() {
-		ZenithAndAzimuth(london, at, true)
+		ZenithAndAzimuth(london, at, Apparent)
 	}
 }
 

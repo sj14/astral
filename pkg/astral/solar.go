@@ -218,8 +218,8 @@ func sameCalendarDay(t, date time.Time) bool {
 
 // transitOnDate retries on the adjacent UTC day when the event falls
 // outside the requested local date.
-func transitOnDate(observer Observer, date time.Time, zenith float64, direction SunDirection, event string, withRefraction bool) (time.Time, error) {
-	options := transitOptions{utcDay: true, geometric: !withRefraction}
+func transitOnDate(observer Observer, date time.Time, zenith float64, direction SunDirection, event string, refraction Refraction) (time.Time, error) {
+	options := transitOptions{utcDay: true, geometric: refraction == Geometric}
 	t, err := solarTransit(observer, date, zenith, direction, options)
 	if err != nil {
 		return time.Time{}, err

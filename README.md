@@ -53,7 +53,17 @@ The `astral` package provides the means to calculate the following times of the 
 
 plus solar azimuth and elevation at a specific latitude/longitude.
 `TimeAtElevation` includes atmospheric refraction by default. Use
-`TimeAtElevationWithRefraction` with `false` for geometric elevation.
+`TimeAtElevationWithRefraction` with `astral.Geometric` to exclude it.
+
+`Elevation`, `Zenith`, `ZenithAndAzimuth` and `TimeAtElevationWithRefraction`
+now take `astral.Refraction`. Use `astral.Apparent` for `true` and
+`astral.Geometric` for `false`. Boolean literals still work. Convert existing
+`bool` variables with `astral.Refraction(enabled)` and update function types
+that refer to those signatures.
+
+`Daylight` pairs sunrise on the requested date with the following sunset.
+`SunsetToSunrise` measures the CLI's night interval. `Night` measures civil
+dusk to the following civil dawn. Each interval can cross midnight.
 
 For the Moon, `Moonrise` and `Moonset` return the first crossing of the upper
 limb on the calendar date in the supplied `time.Time`'s location. They account

@@ -369,7 +369,7 @@ func TestElevation(t *testing.T) {
 	type args struct {
 		observer   Observer
 		date       time.Time
-		refraction bool
+		refraction Refraction
 	}
 	tests := []struct {
 		name    string
@@ -378,12 +378,12 @@ func TestElevation(t *testing.T) {
 		wantErr bool
 	}{
 		// want values from the Python astral 3.2 reference implementation
-		{args: args{refraction: true, observer: london, date: time.Date(2015, 12, 14, 11, 0, 0, 0, time.UTC)}, want: 14.381085},
-		{args: args{refraction: true, observer: london, date: time.Date(2015, 12, 14, 20, 1, 0, 0, time.UTC)}, want: -37.375495},
+		{args: args{refraction: Apparent, observer: london, date: time.Date(2015, 12, 14, 11, 0, 0, 0, time.UTC)}, want: 14.381085},
+		{args: args{refraction: Apparent, observer: london, date: time.Date(2015, 12, 14, 20, 1, 0, 0, time.UTC)}, want: -37.375495},
 		// seconds within a minute must change the result (were truncated away)
-		{args: args{refraction: true, observer: london, date: time.Date(2019, 8, 29, 19, 30, 0, 0, time.UTC)}, want: -6.021092},
-		{args: args{refraction: true, observer: london, date: time.Date(2019, 8, 29, 19, 30, 30, 0, time.UTC)}, want: -6.093339},
-		{args: args{refraction: true, observer: london, date: time.Date(2019, 8, 29, 19, 30, 59, 0, time.UTC)}, want: -6.163113},
+		{args: args{refraction: Apparent, observer: london, date: time.Date(2019, 8, 29, 19, 30, 0, 0, time.UTC)}, want: -6.021092},
+		{args: args{refraction: Apparent, observer: london, date: time.Date(2019, 8, 29, 19, 30, 30, 0, time.UTC)}, want: -6.093339},
+		{args: args{refraction: Apparent, observer: london, date: time.Date(2019, 8, 29, 19, 30, 59, 0, time.UTC)}, want: -6.163113},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -424,7 +424,7 @@ func TestZenith(t *testing.T) {
 	type args struct {
 		observer   Observer
 		date       time.Time
-		refraction bool
+		refraction Refraction
 	}
 	tests := []struct {
 		name    string
@@ -435,10 +435,10 @@ func TestZenith(t *testing.T) {
 		// want values from the Python astral 3.2 reference implementation.
 		// The first case is Python's "2019-08-29 14:34 Europe/London" test case:
 		// 14:34 BST is 13:34 UTC (the old disabled version used 14:34 UTC).
-		{args: args{refraction: true, observer: london, date: time.Date(2019, 8, 29, 13, 34, 0, 0, time.UTC)}, want: 46.217065},
-		{args: args{refraction: true, observer: london, date: time.Date(2020, 2, 3, 10, 37, 0, 0, time.UTC)}, want: 71.303377},
+		{args: args{refraction: Apparent, observer: london, date: time.Date(2019, 8, 29, 13, 34, 0, 0, time.UTC)}, want: 46.217065},
+		{args: args{refraction: Apparent, observer: london, date: time.Date(2020, 2, 3, 10, 37, 0, 0, time.UTC)}, want: 71.303377},
 		// NREL SPA worked-example site and instant (Reda & Andreas 2004)
-		{args: args{refraction: true, observer: Observer{Latitude: 39.742476, Longitude: -105.1786, Elevation: 1830.14}, date: time.Date(2003, 10, 17, 19, 30, 30, 0, time.UTC)}, want: 50.108638},
+		{args: args{refraction: Apparent, observer: Observer{Latitude: 39.742476, Longitude: -105.1786, Elevation: 1830.14}, date: time.Date(2003, 10, 17, 19, 30, 30, 0, time.UTC)}, want: 50.108638},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -637,17 +637,17 @@ func TestTimeAtElevationLocalDate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	geometric, err := TimeAtElevationWithRefraction(observer, 0, date, SunDirectionRising, false)
+	geometric, err := TimeAtElevationWithRefraction(observer, 0, date, SunDirectionRising, Geometric)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !sameCalendarDay(apparent, date) || !sameCalendarDay(geometric, date) || !apparent.Before(geometric) {
 		t.Fatalf("apparent %v, geometric %v", apparent, geometric)
 	}
-	if h := Elevation(observer, geometric, false); h < -0.02 || h > 0.02 {
+	if h := Elevation(observer, geometric, Geometric); h < -0.02 || h > 0.02 {
 		t.Errorf("geometric elevation = %v", h)
 	}
-	later, err := TimeAtElevationWithRefraction(observer, 0, date.Add(12*time.Hour), SunDirectionRising, true)
+	later, err := TimeAtElevationWithRefraction(observer, 0, date.Add(12*time.Hour), SunDirectionRising, Apparent)
 	if err != nil || !later.Equal(apparent) {
 		t.Errorf("got %v, %v; want %v", later, err, apparent)
 	}
