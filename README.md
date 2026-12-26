@@ -29,7 +29,7 @@ func main() {
     if err != nil {
         log.Fatal(err)
     }
-    sunrise, err := astral.Sunrise(berlin, time.Now().In(loc))
+    sunrise, err := berlin.Sunrise(time.Now().In(loc))
     if err != nil {
         log.Fatal(err)
     }
@@ -55,23 +55,36 @@ To calculate multiple angles at the same instant, reuse the returned `Position`:
 
 ```go
 at := time.Now()
-sun := astral.SunPosition(berlin, at, astral.Apparent)
-moon := astral.MoonPosition(berlin, at)
+sun := berlin.SunPosition(at, astral.Apparent)
+moon := berlin.MoonPosition(at)
 fmt.Println(sun.Azimuth, sun.Elevation, sun.Zenith())
 fmt.Println(moon.Azimuth, moon.Elevation, moon.Zenith())
 ```
 
-`SunPosition` replaces `Azimuth`, `Elevation`, `Zenith` and `ZenithAndAzimuth`.
-`MoonPosition` replaces `MoonAzimuth`, `MoonElevation` and `MoonZenith`.
-Both return angles in degrees. Use `astral.Apparent` for solar elevation
-with atmospheric refraction or `astral.Geometric` to exclude it.
+Both positions use degrees. `astral.Apparent` includes atmospheric refraction
+for the Sun; `astral.Geometric` excludes it.
 
-`TimeAtElevation` replaces both previous elevation-time functions, including
-`TimeAtElevationWithRefraction`. Move the date before the elevation and pass
-`astral.Apparent` to preserve the old default:
+### Migrating from `pkg/astral`
+
+* Import `github.com/sj14/astral`. Calculations that take an observer are now
+  methods: `astral.Sunrise(berlin, date)` becomes `berlin.Sunrise(date)`.
+* Replace `SunDirection` with `Direction` and use `astral.Rising` (the zero
+  value) or `astral.Setting`. The numeric values changed. Use `astral.Civil`,
+  `astral.Nautical` or `astral.Astronomical` for dawn and dusk.
+* `TimeAtElevation` accepts elevations from −90° to 90°. For the old 166°
+  shorthand, use 14° and `astral.Setting`.
+* Call `observer.Validate()` before using untrusted coordinates. Event methods
+  that return errors also validate the observer. `Noon`, `Midnight` and the
+  position methods assume valid input.
+* Daylight, night, twilight, golden hour and blue hour now return an
+  `Interval` and an error. For example:
 
 ```go
-crossing, err := astral.TimeAtElevation(berlin, time.Now().In(loc), 6, astral.SunDirectionRising, astral.Apparent)
+morning, err := berlin.GoldenHour(time.Now().In(loc), astral.Rising)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(morning.Start, morning.End, morning.Duration())
 ```
 
 `Daylight` pairs sunrise on the requested date with the following sunset.
@@ -121,14 +134,21 @@ Usage of astral:
         Longitude of the observer. Eastern longitudes should be positive.
   -time string
         Day/time used for the calculation (defaults to current time).
+  -tz string
+        IANA time zone for event dates and display, e.g. Europe/Berlin.
   -version
         Print version information of this release.
 ```
 
+`-time` accepts an RFC 3339 instant. `-tz` converts that instant to the named
+zone before choosing the calendar date and applies daylight saving rules.
+Output to pipes and regular files is plain text. Set `NO_COLOR=1` to disable
+colors in a terminal.
+
 ### Example
 
 ```text
-$ astral -lat 51.58 -long 6.52
+$ astral -lat 51.58 -long 6.52 -tz Europe/Berlin -time 2021-04-30T19:12:11Z
 Date/Time	Fri Apr 30 21:12:11 CEST 2021
 Latitude	51.58
 Longitude	6.52
@@ -138,12 +158,15 @@ Daylight	14h48m10s
 Night-Time	9h9m55s
 Moon Phase	Waning Gibbous (17.96)
 
+Apr 30 00:30 (-20:41)   Moonrise
+Apr 30 01:31 (-19:41)   Midnight
 Apr 30 03:39 (-17:32)   Dawn (Astronomical)
 Apr 30 04:39 (-16:32)   Dawn (Nautical)
 Apr 30 05:28 (-15:43)   Dawn (Civil)         Twilight Start    Blue Hour Start
 Apr 30 05:43 (-15:28)   Golden Hour Start                      Blue Hour End
 Apr 30 06:07 (-15:04)   Sunrise              Twilight End
 Apr 30 06:53 (-14:18)   Golden Hour End
+Apr 30 08:12 (-13:00)   Moonset
 Apr 30 13:31 (-07:41)   Noon
 Apr 30 20:09 (-01:02)   Golden Hour Start
 Apr 30 20:55 (-00:16)   Sunset               Twilight Start
@@ -152,5 +175,4 @@ Apr 30 21:19 (+00:07)   Golden Hour End                        Blue Hour Start
 Apr 30 21:34 (+00:22)   Dusk (Civil)         Twilight End      Blue Hour End
 Apr 30 22:24 (+01:12)   Dusk (Nautical)
 Apr 30 23:25 (+02:13)   Dusk (Astronomical)
-May  1 01:31 (+04:18)   Midnight
 ```

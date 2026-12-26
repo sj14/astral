@@ -42,11 +42,11 @@ func TestLunarEvents(t *testing.T) {
 			}
 			observer := Observer{Latitude: tc.lat, Longitude: tc.lon}
 			date := parse("23:59")
-			rise, err := Moonrise(observer, date)
+			rise, err := observer.Moonrise(date)
 			if err != nil {
 				t.Fatal(err)
 			}
-			set, err := Moonset(observer, date)
+			set, err := observer.Moonset(date)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -62,15 +62,15 @@ func TestLunarEvents(t *testing.T) {
 func TestMissingMoonEvents(t *testing.T) {
 	date := time.Date(2024, 3, 30, 0, 0, 0, 0, time.UTC)
 	greenwich := Observer{Latitude: 51.48}
-	if rise, err := Moonrise(greenwich, date); err != ErrNoMoonrise || !rise.IsZero() {
+	if rise, err := greenwich.Moonrise(date); err != ErrNoMoonrise || !rise.IsZero() {
 		t.Errorf("moonrise: %v, %v", rise, err)
 	}
-	set, err := Moonset(greenwich, date)
+	set, err := greenwich.Moonset(date)
 	if err != nil {
 		t.Fatal(err)
 	}
 	almostEqualTime(t, set, date.Add(7*time.Hour+14*time.Minute), time.Minute)
-	if set, err := Moonset(Observer{Latitude: 90}, date); err != ErrNoMoonset || !set.IsZero() {
+	if set, err := (Observer{Latitude: 90}).Moonset(date); err != ErrNoMoonset || !set.IsZero() {
 		t.Errorf("moonset: %v, %v", set, err)
 	}
 }
@@ -81,8 +81,8 @@ func TestMoonEventsAtElevation(t *testing.T) {
 	hill := sea
 	hill.Elevation = 500
 	for name, event := range map[string]func(Observer, time.Time) (time.Time, error){
-		"rise": Moonrise,
-		"set":  Moonset,
+		"rise": Observer.Moonrise,
+		"set":  Observer.Moonset,
 	} {
 		low, err := event(sea, date)
 		if err != nil {
@@ -102,7 +102,7 @@ func TestMoonPosition(t *testing.T) {
 	// JPL Horizons, Moon (301), Greenwich (0 E, 51.48 N), airless AZ/EL.
 	at := time.Date(2024, 4, 8, 12, 0, 0, 0, time.UTC)
 	observer := Observer{Latitude: 51.48}
-	position := MoonPosition(observer, at)
+	position := observer.MoonPosition(at)
 	for name, pair := range map[string][2]float64{
 		"azimuth":   {position.Azimuth, 184.213379},
 		"elevation": {position.Elevation, 43.778549},

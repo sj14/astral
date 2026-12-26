@@ -9,7 +9,7 @@ import (
 
 func nextEvent(t *testing.T, obs Observer, dt time.Time, event func(observer Observer, date time.Time) (time.Time, error)) time.Time {
 	for offset := 0; offset < 366; offset++ {
-		newdate := dt.Add(time.Duration(time.Duration(offset) * 24 * time.Hour))
+		newdate := dt.AddDate(0, 0, offset)
 		ti, err := event(obs, newdate)
 		if err == nil {
 			return ti
@@ -35,25 +35,25 @@ func almostEqualFloat(t *testing.T, f1, f2, allowedDiff float64) {
 }
 
 func TestNorwaySunUp(t *testing.T) {
-	// """Test location in Norway where the sun doesn't set in summer."""
+	// The first sunset after polar day must precede the first sunrise.
 	june := time.Date(2019, 6, 5, 0, 0, 0, 0, time.UTC)
 	obs := Observer{Latitude: 69.6, Longitude: 18.8, Elevation: 0.0}
 
-	_, err := Sunrise(obs, june)
+	_, err := obs.Sunrise(june)
 	if err == nil {
 		t.FailNow()
 	}
-	_, err = Sunset(obs, june)
+	_, err = obs.Sunset(june)
 	if err == nil {
 		t.FailNow()
 	}
 
 	// Find the next sunset and sunrise:
-	nextSunrise := nextEvent(t, obs, june, Sunrise)
-	nextSunset := nextEvent(t, obs, june, Sunset)
+	nextSunrise := nextEvent(t, obs, june, Observer.Sunrise)
+	nextSunset := nextEvent(t, obs, june, Observer.Sunset)
 
 	if !nextSunrise.After(nextSunset) {
-		t.FailNow()
+		t.Fatalf("sunrise %v should follow sunset %v", nextSunrise, nextSunset)
 	}
 }
 
@@ -72,30 +72,30 @@ func TestDawn(t *testing.T) {
 		wantErr bool
 	}{
 		// Civil
-		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 1, 7, 4, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 2, 7, 5, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 3, 7, 6, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 12, 7, 16, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 25, 7, 25, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 1, 7, 4, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 2, 7, 5, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 3, 7, 6, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 12, 7, 16, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 25, 7, 25, 0, 0, time.UTC)},
 		// Nautical
-		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 1, 6, 22, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 2, 6, 23, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 3, 6, 24, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 12, 6, 33, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 25, 6, 41, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 1, 6, 22, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 2, 6, 23, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 3, 6, 24, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 12, 6, 33, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 25, 6, 41, 0, 0, time.UTC)},
 		// Astronomical
-		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: DepressionAstronomical}, want: time.Date(2015, 12, 1, 5, 41, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: DepressionAstronomical}, want: time.Date(2015, 12, 2, 5, 42, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: DepressionAstronomical}, want: time.Date(2015, 12, 3, 5, 44, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: DepressionAstronomical}, want: time.Date(2015, 12, 12, 5, 52, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: DepressionAstronomical}, want: time.Date(2015, 12, 25, 6, 1, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: Astronomical}, want: time.Date(2015, 12, 1, 5, 41, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: Astronomical}, want: time.Date(2015, 12, 2, 5, 42, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: Astronomical}, want: time.Date(2015, 12, 3, 5, 44, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: Astronomical}, want: time.Date(2015, 12, 12, 5, 52, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: Astronomical}, want: time.Date(2015, 12, 25, 6, 1, 0, 0, time.UTC)},
 		// near the date line the first transit estimate lands on the wrong day
 		// and must be corrected (value from the Python astral 3.2 reference)
-		{name: "date line", args: args{observer: Observer{Latitude: 78, Longitude: 179.9}, date: time.Date(2026, 11, 11, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2026, 11, 11, 22, 40, 43, 0, time.UTC)},
+		{name: "date line", args: args{observer: Observer{Latitude: 78, Longitude: 179.9}, date: time.Date(2026, 11, 11, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2026, 11, 11, 22, 40, 43, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Dawn(tt.args.observer, tt.args.date, tt.args.depression)
+			got, err := tt.args.observer.Dawn(tt.args.date, tt.args.depression)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Dawn() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -118,27 +118,27 @@ func TestDusk(t *testing.T) {
 		wantErr bool
 	}{
 		// Civil
-		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 1, 16, 34, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 2, 16, 34, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 3, 16, 33, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 12, 16, 31, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: DepressionCivil}, want: time.Date(2015, 12, 25, 16, 36, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 1, 16, 34, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 2, 16, 34, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 3, 16, 33, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 12, 16, 31, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: Civil}, want: time.Date(2015, 12, 25, 16, 36, 0, 0, time.UTC)},
 		// Nautical
-		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 1, 17, 16, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 2, 17, 16, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 3, 17, 16, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 12, 17, 14, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: DepressionNautical}, want: time.Date(2015, 12, 25, 17, 19, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 1, 17, 16, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 2, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 2, 17, 16, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 3, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 3, 17, 16, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 12, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 12, 17, 14, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: Nautical}, want: time.Date(2015, 12, 25, 17, 19, 0, 0, time.UTC)},
 		// Astronomical
-		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: DepressionAstronomical}, want: time.Date(2015, 12, 25, 17, 59, 0, 0, time.UTC)},
-		{args: args{observer: london, date: time.Date(2021, 30, 6, 0, 0, 0, 0, time.UTC), depression: DepressionAstronomical}, wantErr: true},
+		{args: args{observer: london, date: time.Date(2015, 12, 25, 0, 0, 0, 0, time.UTC), depression: Astronomical}, want: time.Date(2015, 12, 25, 17, 59, 0, 0, time.UTC)},
+		{args: args{observer: london, date: time.Date(2021, 30, 6, 0, 0, 0, 0, time.UTC), depression: Astronomical}, wantErr: true},
 		// near the date line the first transit estimate lands on the wrong day
 		// and must be corrected (value from the Python astral 3.2 reference)
-		{name: "date line", args: args{observer: Observer{Latitude: 78, Longitude: -179.9, Elevation: 1200}, date: time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC), depression: DepressionAstronomical}, want: time.Date(2024, 2, 29, 11, 3, 0, 0, time.UTC)},
+		{name: "date line", args: args{observer: Observer{Latitude: 78, Longitude: -179.9, Elevation: 1200}, date: time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC), depression: Astronomical}, want: time.Date(2024, 2, 29, 11, 3, 0, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Dusk(tt.args.observer, tt.args.date, tt.args.depression)
+			got, err := tt.args.observer.Dusk(tt.args.date, tt.args.depression)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Dusk() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -172,7 +172,7 @@ func TestSunrise(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Sunrise(tt.args.observer, tt.args.date)
+			got, err := tt.args.observer.Sunrise(tt.args.date)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Sunrise() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -210,7 +210,7 @@ func TestSunset(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Sunset(tt.args.observer, tt.args.date)
+			got, err := tt.args.observer.Sunset(tt.args.date)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Sunset() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -238,7 +238,7 @@ func TestNoon(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Noon(tt.args.observer, tt.args.date)
+			got := tt.args.observer.Noon(tt.args.date)
 			almostEqualTime(t, got, tt.want, 60*time.Second)
 		})
 	}
@@ -261,7 +261,7 @@ func TestMidnight(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Midnight(tt.args.observer, tt.args.date)
+			got := tt.args.observer.Midnight(tt.args.date)
 			almostEqualTime(t, got, tt.want, 2*time.Second)
 		})
 	}
@@ -274,12 +274,12 @@ func TestSolarEventErrors(t *testing.T) {
 
 	for _, tt := range []struct {
 		name      string
-		direction SunDirection
+		direction Direction
 		horizon   func(Observer, time.Time) (time.Time, error)
 		civil     func(Observer, time.Time, float64) (time.Time, error)
 	}{
-		{"rising", SunDirectionRising, Sunrise, Dawn},
-		{"setting", SunDirectionSetting, Sunset, Dusk},
+		{"rising", Rising, Observer.Sunrise, Observer.Dawn},
+		{"setting", Setting, Observer.Sunset, Observer.Dusk},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			check := func(err, want error) {
@@ -290,29 +290,29 @@ func TestSolarEventErrors(t *testing.T) {
 			}
 
 			// Civil twilight occurs in winter, but the sun never rises.
-			_, err := tt.civil(tromso, winter, DepressionCivil)
+			_, err := tt.civil(tromso, winter, Civil)
 			check(err, nil)
 			_, err = tt.horizon(tromso, winter)
 			check(err, ErrAlwaysBelow)
-			_, _, err = Twilight(tromso, winter, tt.direction)
+			_, err = tromso.Twilight(winter, tt.direction)
 			check(err, ErrAlwaysBelow)
 
 			_, err = tt.horizon(tromso, summer)
 			check(err, ErrAlwaysAbove)
-			_, _, err = Twilight(tromso, summer, tt.direction)
+			_, err = tromso.Twilight(summer, tt.direction)
 			check(err, ErrAlwaysAbove)
-			_, err = tt.civil(tromso, summer, DepressionCivil)
+			_, err = tt.civil(tromso, summer, Civil)
 			check(err, ErrElevationNotReached)
-			_, err = TimeAtElevation(tromso, summer, -6, tt.direction, Apparent)
+			_, err = tromso.TimeAtElevation(summer, -6, tt.direction, Apparent)
 			check(err, ErrElevationNotReached)
-			_, _, err = GoldenHour(tromso, winter, tt.direction)
+			_, err = tromso.GoldenHour(winter, tt.direction)
 			check(err, ErrElevationNotReached)
-			_, _, err = BlueHour(tromso, summer, tt.direction)
+			_, err = tromso.BlueHour(summer, tt.direction)
 			check(err, ErrElevationNotReached)
 
 			// In Oulu the sun sets but never reaches -6 degrees.
 			oulu := Observer{Latitude: 65.01, Longitude: 25.47}
-			_, _, err = Twilight(oulu, summer, tt.direction)
+			_, err = oulu.Twilight(summer, tt.direction)
 			check(err, ErrElevationNotReached)
 		})
 	}
@@ -322,7 +322,7 @@ func TestTwilight(t *testing.T) {
 	type args struct {
 		observer  Observer
 		date      time.Time
-		direction SunDirection
+		direction Direction
 	}
 	tests := []struct {
 		name      string
@@ -332,19 +332,20 @@ func TestTwilight(t *testing.T) {
 		wantErr   bool
 	}{
 		// Rising
-		{args: args{direction: SunDirectionRising, observer: london, date: time.Date(2019, 8, 29, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2019, 8, 29, 4, 32, 0, 0, time.UTC), wantEnd: time.Date(2019, 8, 29, 5, 7, 0, 0, time.UTC)},
+		{args: args{direction: Rising, observer: london, date: time.Date(2019, 8, 29, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2019, 8, 29, 4, 32, 0, 0, time.UTC), wantEnd: time.Date(2019, 8, 29, 5, 7, 0, 0, time.UTC)},
 		// Setting
-		{args: args{direction: SunDirectionSetting, observer: london, date: time.Date(2019, 8, 29, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2019, 8, 29, 18, 54, 0, 0, time.UTC), wantEnd: time.Date(2019, 8, 29, 19, 30, 0, 0, time.UTC)},
+		{args: args{direction: Setting, observer: london, date: time.Date(2019, 8, 29, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2019, 8, 29, 18, 54, 0, 0, time.UTC), wantEnd: time.Date(2019, 8, 29, 19, 30, 0, 0, time.UTC)},
 		// The solar day differs from the calendar day
-		{args: args{direction: SunDirectionRising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 3, 55, 12, 0, jst), wantEnd: time.Date(2026, 6, 21, 4, 25, 53, 0, jst)},
-		{args: args{direction: SunDirectionRising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 4, 56, 31, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 24, 0, 0, ist)},
-		{args: args{direction: SunDirectionSetting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 5, 15, 52, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 41, 13, 0, time.UTC)},
+		{args: args{direction: Rising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 3, 55, 12, 0, jst), wantEnd: time.Date(2026, 6, 21, 4, 25, 53, 0, jst)},
+		{args: args{direction: Rising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 4, 56, 31, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 24, 0, 0, ist)},
+		{args: args{direction: Setting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 5, 15, 52, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 41, 13, 0, time.UTC)},
 		// Dusk is after midnight
-		{args: args{direction: SunDirectionSetting, observer: reykjavik, date: time.Date(2026, 5, 14, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 5, 14, 22, 33, 46, 0, time.UTC), wantEnd: time.Date(2026, 5, 15, 0, 18, 22, 0, time.UTC)},
+		{args: args{direction: Setting, observer: reykjavik, date: time.Date(2026, 5, 14, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 5, 14, 22, 33, 46, 0, time.UTC), wantEnd: time.Date(2026, 5, 15, 0, 18, 22, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			start, end, err := Twilight(tt.args.observer, tt.args.date, tt.args.direction)
+			span, err := tt.args.observer.Twilight(tt.args.date, tt.args.direction)
+			start, end := span.Start, span.End
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Twilight() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -387,7 +388,7 @@ func TestElevation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := SunPosition(tt.args.observer, tt.args.date, tt.args.refraction).Elevation
+			got := tt.args.observer.SunPosition(tt.args.date, tt.args.refraction).Elevation
 			almostEqualFloat(t, got, tt.want, 0.001)
 		})
 	}
@@ -414,7 +415,7 @@ func TestAzimuth(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := SunPosition(tt.args.observer, tt.args.date, Geometric).Azimuth
+			got := tt.args.observer.SunPosition(tt.args.date, Geometric).Azimuth
 			almostEqualFloat(t, got, tt.want, 0.001)
 		})
 	}
@@ -442,7 +443,7 @@ func TestZenith(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := SunPosition(tt.args.observer, tt.args.date, tt.args.refraction).Zenith()
+			got := tt.args.observer.SunPosition(tt.args.date, tt.args.refraction).Zenith()
 			almostEqualFloat(t, got, tt.want, 0.001)
 		})
 	}
@@ -453,7 +454,7 @@ func TestTimeAtElevation(t *testing.T) {
 		observer  Observer
 		elevation float64
 		date      time.Time
-		direction SunDirection
+		direction Direction
 	}
 	tests := []struct {
 		name    string
@@ -462,19 +463,17 @@ func TestTimeAtElevation(t *testing.T) {
 		wantErr bool
 	}{
 		// Rising
-		{args: args{direction: SunDirectionRising, elevation: 6, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 9, 5, 0, 0, time.UTC)},
-		{args: args{direction: SunDirectionRising, elevation: 166, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 13, 20, 0, 0, time.UTC)},
-		{args: args{direction: SunDirectionRising, elevation: 186, observer: london, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC)}, want: time.Date(2015, 12, 1, 16, 34, 0, 0, time.UTC)},
-		{args: args{direction: SunDirectionRising, elevation: -18, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 6, 0, 0, 0, time.UTC)},
-		{name: "date line", args: args{direction: SunDirectionRising, elevation: 10, observer: Observer{Latitude: -78, Longitude: 179.9}, date: time.Date(2026, 3, 20, 0, 0, 0, 0, time.UTC)}, want: time.Date(2026, 3, 20, 21, 55, 14, 0, time.UTC)},
+		{args: args{direction: Rising, elevation: 6, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 9, 5, 0, 0, time.UTC)},
+		{args: args{direction: Rising, elevation: -18, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 6, 0, 0, 0, time.UTC)},
+		{name: "date line", args: args{direction: Rising, elevation: 10, observer: Observer{Latitude: -78, Longitude: 179.9}, date: time.Date(2026, 3, 20, 0, 0, 0, 0, time.UTC)}, want: time.Date(2026, 3, 20, 21, 55, 14, 0, time.UTC)},
 		// Setting
-		{args: args{direction: SunDirectionSetting, elevation: 14, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 13, 20, 0, 0, time.UTC)},
+		{args: args{direction: Setting, elevation: 14, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}, want: time.Date(2016, 1, 4, 13, 20, 0, 0, time.UTC)},
 		// Error
-		{wantErr: true, args: args{direction: SunDirectionRising, elevation: 20, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}},
+		{wantErr: true, args: args{direction: Rising, elevation: 20, observer: london, date: time.Date(2016, 1, 4, 0, 0, 0, 0, time.UTC)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := TimeAtElevation(tt.args.observer, tt.args.date, tt.args.elevation, tt.args.direction, Apparent)
+			got, err := tt.args.observer.TimeAtElevation(tt.args.date, tt.args.elevation, tt.args.direction, Apparent)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("TimeAtElevation() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -506,7 +505,8 @@ func TestDaylight(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotStart, gotEnd, err := Daylight(tt.args.observer, tt.args.date)
+			span, err := tt.args.observer.Daylight(tt.args.date)
+			gotStart, gotEnd := span.Start, span.End
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Daylight() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -533,7 +533,8 @@ func TestCivilNight(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotStart, gotEnd, err := CivilNight(tt.args.observer, tt.args.date)
+			span, err := tt.args.observer.CivilNight(tt.args.date)
+			gotStart, gotEnd := span.Start, span.End
 			if (err != nil) != tt.wantErr {
 				t.Errorf("CivilNight() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -548,7 +549,7 @@ func TestGoldenHour(t *testing.T) {
 	type args struct {
 		observer  Observer
 		date      time.Time
-		direction SunDirection
+		direction Direction
 	}
 	tests := []struct {
 		name      string
@@ -557,16 +558,17 @@ func TestGoldenHour(t *testing.T) {
 		wantEnd   time.Time
 		wantErr   bool
 	}{
-		{args: args{direction: SunDirectionRising, observer: newDelhi, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2015, 12, 1, 1, 10, 10, 0, time.UTC), wantEnd: time.Date(2015, 12, 1, 2, 0, 43, 0, time.UTC)},
-		{args: args{direction: SunDirectionSetting, observer: london, date: time.Date(2016, 5, 18, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 18, 19, 1, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 18, 20, 17, 0, 0, time.UTC)},
+		{args: args{direction: Rising, observer: newDelhi, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2015, 12, 1, 1, 10, 10, 0, time.UTC), wantEnd: time.Date(2015, 12, 1, 2, 0, 43, 0, time.UTC)},
+		{args: args{direction: Setting, observer: london, date: time.Date(2016, 5, 18, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 18, 19, 1, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 18, 20, 17, 0, 0, time.UTC)},
 		// The solar day differs from the calendar day
-		{args: args{direction: SunDirectionRising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 4, 6, 53, 0, jst), wantEnd: time.Date(2026, 6, 21, 5, 2, 46, 0, jst)},
-		{args: args{direction: SunDirectionRising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 5, 6, 55, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 57, 35, 0, ist)},
-		{args: args{direction: SunDirectionSetting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 4, 44, 33, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 31, 39, 0, time.UTC)},
+		{args: args{direction: Rising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 4, 6, 53, 0, jst), wantEnd: time.Date(2026, 6, 21, 5, 2, 46, 0, jst)},
+		{args: args{direction: Rising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 5, 6, 55, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 57, 35, 0, ist)},
+		{args: args{direction: Setting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 4, 44, 33, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 31, 39, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotStart, gotEnd, err := GoldenHour(tt.args.observer, tt.args.date, tt.args.direction)
+			span, err := tt.args.observer.GoldenHour(tt.args.date, tt.args.direction)
+			gotStart, gotEnd := span.Start, span.End
 			if (err != nil) != tt.wantErr {
 				t.Errorf("GoldenHour() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -581,7 +583,7 @@ func TestBlueHour(t *testing.T) {
 	type args struct {
 		observer  Observer
 		date      time.Time
-		direction SunDirection
+		direction Direction
 	}
 	tests := []struct {
 		name      string
@@ -590,16 +592,17 @@ func TestBlueHour(t *testing.T) {
 		wantEnd   time.Time
 		wantErr   bool
 	}{
-		{args: args{direction: SunDirectionRising, observer: london, date: time.Date(2016, 5, 19, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 19, 3, 19, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 19, 3, 36, 0, 0, time.UTC)},
-		{args: args{direction: SunDirectionSetting, observer: london, date: time.Date(2016, 5, 19, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 19, 20, 18, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 19, 20, 35, 0, 0, time.UTC)},
+		{args: args{direction: Rising, observer: london, date: time.Date(2016, 5, 19, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 19, 3, 19, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 19, 3, 36, 0, 0, time.UTC)},
+		{args: args{direction: Setting, observer: london, date: time.Date(2016, 5, 19, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 19, 20, 18, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 19, 20, 35, 0, 0, time.UTC)},
 		// The solar day differs from the calendar day
-		{args: args{direction: SunDirectionRising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 3, 55, 12, 0, jst), wantEnd: time.Date(2026, 6, 21, 4, 6, 53, 0, jst)},
-		{args: args{direction: SunDirectionRising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 4, 56, 31, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 6, 55, 0, ist)},
-		{args: args{direction: SunDirectionSetting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 5, 31, 39, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 41, 13, 0, time.UTC)},
+		{args: args{direction: Rising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 3, 55, 12, 0, jst), wantEnd: time.Date(2026, 6, 21, 4, 6, 53, 0, jst)},
+		{args: args{direction: Rising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 4, 56, 31, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 6, 55, 0, ist)},
+		{args: args{direction: Setting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 5, 31, 39, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 41, 13, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotStart, gotEnd, err := BlueHour(tt.args.observer, tt.args.date, tt.args.direction)
+			span, err := tt.args.observer.BlueHour(tt.args.date, tt.args.direction)
+			gotStart, gotEnd := span.Start, span.End
 			if (err != nil) != tt.wantErr {
 				t.Errorf("BlueHour() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -633,21 +636,21 @@ func TestHorizonDip(t *testing.T) {
 func TestTimeAtElevationLocalDate(t *testing.T) {
 	observer := Observer{Latitude: -33.87, Longitude: 151.21}
 	date := time.Date(2024, 4, 8, 0, 0, 0, 0, time.FixedZone("AEST", 10*3600))
-	apparent, err := TimeAtElevation(observer, date, 0, SunDirectionRising, Apparent)
+	apparent, err := observer.TimeAtElevation(date, 0, Rising, Apparent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	geometric, err := TimeAtElevation(observer, date, 0, SunDirectionRising, Geometric)
+	geometric, err := observer.TimeAtElevation(date, 0, Rising, Geometric)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !sameCalendarDay(apparent, date) || !sameCalendarDay(geometric, date) || !apparent.Before(geometric) {
 		t.Fatalf("apparent %v, geometric %v", apparent, geometric)
 	}
-	if h := SunPosition(observer, geometric, Geometric).Elevation; h < -0.02 || h > 0.02 {
+	if h := observer.SunPosition(geometric, Geometric).Elevation; h < -0.02 || h > 0.02 {
 		t.Errorf("geometric elevation = %v", h)
 	}
-	later, err := TimeAtElevation(observer, date.Add(12*time.Hour), 0, SunDirectionRising, Apparent)
+	later, err := observer.TimeAtElevation(date.Add(12*time.Hour), 0, Rising, Apparent)
 	if err != nil || !later.Equal(apparent) {
 		t.Errorf("got %v, %v; want %v", later, err, apparent)
 	}

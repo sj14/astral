@@ -12,21 +12,19 @@ import (
 // full moon is 14 and last quarter is 21.
 func MoonPhase(date time.Time) float64 {
 	jd := JulianDay(date)
-	DT := math.Pow((jd-2382148), 2) / (41048480 * 86400)
-	T := julianCentury(jd + DT)
-	T2 := math.Pow(T, 2)
-	T3 := math.Pow(T, 3)
-	D := 297.85 + (445267.1115 * T) - (0.0016300 * T2) + (T3 / 545868)
-	D = radians(properAngle(D))
-	M := 357.53 + (35999.0503 * T)
-	M = radians(properAngle(M))
-	M1 := 134.96 + (477198.8676 * T) + (0.0089970 * T2) + (T3 / 69699)
-	M1 = radians(properAngle(M1))
-	elong := degrees(D) + 6.29*math.Sin(M1)
-	elong -= 2.10 * math.Sin(M)
-	elong += 1.27 * math.Sin(2*D-M1)
-	elong += 0.66 * math.Sin(2*D)
-	return properAngle(elong) / 360 * 28
+	days := jd - 2382148
+	deltaT := days * days / (41048480 * 86400)
+	t := julianCentury(jd + deltaT)
+	t2 := t * t
+	t3 := t2 * t
+	meanElongation := radians(properAngle(297.85 + 445267.1115*t - 0.00163*t2 + t3/545868))
+	sunAnomaly := radians(properAngle(357.53 + 35999.0503*t))
+	moonAnomaly := radians(properAngle(134.96 + 477198.8676*t + 0.008997*t2 + t3/69699))
+	elongation := degrees(meanElongation) + 6.29*math.Sin(moonAnomaly)
+	elongation -= 2.10 * math.Sin(sunAnomaly)
+	elongation += 1.27 * math.Sin(2*meanElongation-moonAnomaly)
+	elongation += 0.66 * math.Sin(2*meanElongation)
+	return properAngle(elongation) / 360 * 28
 }
 
 // MoonPhaseDescription returns the nearest of eight equally spaced phases.
@@ -46,7 +44,7 @@ func MoonPhaseDescription(x float64) (string, error) {
 
 // MoonPosition returns the Moon's geometric position at the supplied instant,
 // including parallax and excluding atmospheric refraction.
-func MoonPosition(observer Observer, at time.Time) Position {
+func (observer Observer) MoonPosition(at time.Time) Position {
 	return moonPosition(observer, at).Position
 }
 
@@ -59,12 +57,12 @@ var (
 
 // Moonrise returns the first time the Moon's upper limb rises above the
 // horizon on date in date's location, or ErrNoMoonrise.
-func Moonrise(observer Observer, date time.Time) (time.Time, error) {
+func (observer Observer) Moonrise(date time.Time) (time.Time, error) {
 	return moonEvent(observer, date, true)
 }
 
 // Moonset returns the first time the Moon's upper limb sets below the
 // horizon on date in date's location, or ErrNoMoonset.
-func Moonset(observer Observer, date time.Time) (time.Time, error) {
+func (observer Observer) Moonset(date time.Time) (time.Time, error) {
 	return moonEvent(observer, date, false)
 }

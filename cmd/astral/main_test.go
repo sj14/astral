@@ -168,3 +168,19 @@ func TestFormatOffset(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIInvalidObserverAndZone(t *testing.T) {
+	for _, args := range [][]string{{"-lat", "NaN"}, {"-long", "181"}, {"-elev", "Inf"}, {"-tz", "Invalid/Zone"}} {
+		out, stderr, code := runCLI(t, args...)
+		if code != 2 || out != "" || stderr == "" {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, stderr)
+		}
+	}
+}
+
+func TestCLITimeZoneAndPlainOutput(t *testing.T) {
+	out, stderr, code := runCLI(t, "-time", "2025-06-01T23:00:00Z", "-tz", "Europe/Berlin", "-lat", "52.52", "-long", "13.405")
+	if code != 0 || !strings.Contains(out, "Jun  2 01:00:00 CEST") || strings.Contains(out, "\x1b") {
+		t.Fatalf("exit %d: %s\n%s", code, out, stderr)
+	}
+}
