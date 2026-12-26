@@ -107,7 +107,7 @@ func equationOfTime(jc float64) float64 {
 }
 
 // hourAngle returns the signed hour angle in radians for a corrected zenith in degrees.
-func hourAngle(latitude, declination, zenith, correction float64, direction SunDirection) (float64, error) {
+func hourAngle(latitude, declination, zenith, correction float64, direction Direction, estimate bool) (float64, error) {
 	latitudeRad := radians(latitude)
 	declinationRad := radians(declination)
 	zenithRad := radians(zenith + correction)
@@ -116,6 +116,11 @@ func hourAngle(latitude, declination, zenith, correction float64, direction SunD
 
 	// h is the cosine of the hour angle. Outside [-1, 1], the required
 	// altitude is above the daily maximum or below the daily minimum.
+	// Near polar transitions the crossing may only become possible later
+	// in the solar day. Seed the second pass at the nearest extremum.
+	if estimate {
+		h = max(-1, min(1, h))
+	}
 	if zenith == horizonZenith {
 		if h > 1 {
 			return 0, ErrAlwaysBelow
@@ -128,7 +133,7 @@ func hourAngle(latitude, declination, zenith, correction float64, direction SunD
 	if math.IsNaN(hourAngle) {
 		return 0, ErrElevationNotReached
 	}
-	if direction == SunDirectionSetting {
+	if direction == Setting {
 		hourAngle = -hourAngle
 	}
 	return hourAngle, nil
@@ -159,11 +164,6 @@ func refractionAtZenith(zenith float64) float64 {
 	return refractionCorrection
 }
 
-type transitOptions struct {
-	utcDay    bool
-	geometric bool
-}
-
 // Limit latitude near the poles where the hour angle becomes singular.
 func solarLatitude(latitude float64) float64 {
 	return max(-89.8, min(89.8, latitude))
@@ -171,14 +171,11 @@ func solarLatitude(latitude float64) float64 {
 
 const minutesPerDay = 24 * 60
 
-// If utcDay is set, a time
-// before the start of the UTC day is moved to the next day, like in the Python original.
-// Otherwise, the transit of the solar day at the observer's longitude is returned.
-func solarTransit(observer Observer, date time.Time, zenith float64, direction SunDirection, options transitOptions) (time.Time, error) {
+func solarTransit(observer Observer, date time.Time, zenith float64, direction Direction, refraction Refraction) (time.Time, error) {
 	latitude := solarLatitude(observer.Latitude)
 
 	correction := horizonDip(observer.Elevation)
-	if !options.geometric {
+	if refraction == Apparent {
 		correction += refractionAtZenith(zenith + correction)
 	}
 
@@ -190,17 +187,13 @@ func solarTransit(observer Observer, date time.Time, zenith float64, direction S
 		jc := julianCentury(jd + adjustment)
 		solarDec := sunDeclination(jc)
 
-		angle, err := hourAngle(latitude, solarDec, zenith, correction, direction)
+		angle, err := hourAngle(latitude, solarDec, zenith, correction, direction, i == 0)
 		if err != nil {
 			return time.Time{}, err
 		}
 
 		delta := -observer.Longitude - degrees(angle)
 		offset := delta*4.0 - equationOfTime(jc)
-		if options.utcDay && offset < -minutesPerDay/2 {
-			offset += minutesPerDay
-		}
-
 		timeUTC = minutesPerDay/2 + offset
 		adjustment = timeUTC / minutesPerDay
 	}
@@ -216,66 +209,46 @@ func sameCalendarDay(t, date time.Time) bool {
 	return ty == dy && tm == dm && td == dd
 }
 
-// transitOnDate retries on the adjacent UTC day when the event falls
-// outside the requested local date.
-func transitOnDate(observer Observer, date time.Time, zenith float64, direction SunDirection, event string, refraction Refraction) (time.Time, error) {
-	options := transitOptions{utcDay: true, geometric: refraction == Geometric}
-	t, err := solarTransit(observer, date, zenith, direction, options)
-	if err != nil {
-		return time.Time{}, err
+// transitOnDate also returns the solar day so both ends of a period
+// belong to the same rise or set, even across local midnight.
+func transitOnDate(observer Observer, date time.Time, zenith float64, direction Direction, event string, refraction Refraction) (time.Time, time.Time, error) {
+	if err := observer.Validate(); err != nil {
+		return time.Time{}, time.Time{}, err
 	}
-	if sameCalendarDay(t, date) {
-		return t, nil
+	if direction != Rising && direction != Setting {
+		return time.Time{}, time.Time{}, fmt.Errorf("invalid direction: %d", direction)
 	}
-
-	adjacent := date.AddDate(0, 0, -1)
-	if t.Before(date) {
-		adjacent = date.AddDate(0, 0, 1)
-	}
-	t, err = solarTransit(observer, adjacent, zenith, direction, options)
-	if err != nil {
-		return time.Time{}, err
-	}
-	if !sameCalendarDay(t, date) {
-		return time.Time{}, fmt.Errorf("unable to find a %s time on the date specified", event)
-	}
-	return t, nil
-}
-
-// periodOnDate calculates the start and end time of the period in which the sun
-// moves between nightZenith and dayZenith. The transit of dayZenith falls on the
-// requested date, the one of nightZenith belongs to the same rise or set of the sun
-// and can be on the adjacent day. event is used in the error message.
-func periodOnDate(observer Observer, date time.Time, nightZenith, dayZenith float64, direction SunDirection, event string) (time.Time, time.Time, error) {
 	var firstErr error
-
-	// The solar day can differ from the calendar day in date's location.
 	for _, days := range []int{0, -1, 1} {
 		solarDay := date.AddDate(0, 0, days)
-
-		day, err := solarTransit(observer, solarDay, dayZenith, direction, transitOptions{})
+		at, err := solarTransit(observer, solarDay, zenith, direction, refraction)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
 			}
 			continue
 		}
-		if !sameCalendarDay(day, date) {
-			continue
+		if sameCalendarDay(at, date) {
+			return at, solarDay, nil
 		}
-
-		night, err := solarTransit(observer, solarDay, nightZenith, direction, transitOptions{})
-		if err != nil {
-			return time.Time{}, time.Time{}, err
-		}
-		if direction == SunDirectionRising {
-			return night, day, nil
-		}
-		return day, night, nil
 	}
-
-	if firstErr != nil {
-		return time.Time{}, time.Time{}, firstErr
+	if firstErr == nil {
+		firstErr = fmt.Errorf("no %s on the specified date", event)
 	}
-	return time.Time{}, time.Time{}, fmt.Errorf("unable to find a %s time on the date specified", event)
+	return time.Time{}, time.Time{}, firstErr
+}
+
+func periodOnDate(observer Observer, date time.Time, nightZenith, dayZenith float64, direction Direction, event string) (Interval, error) {
+	day, solarDay, err := transitOnDate(observer, date, dayZenith, direction, event, Apparent)
+	if err != nil {
+		return Interval{}, err
+	}
+	night, err := solarTransit(observer, solarDay, nightZenith, direction, Apparent)
+	if err != nil {
+		return Interval{}, err
+	}
+	if direction == Rising {
+		return Interval{Start: night, End: day}, nil
+	}
+	return Interval{Start: day, End: night}, nil
 }

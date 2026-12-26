@@ -21,10 +21,11 @@ func TestSolarIntervals(t *testing.T) {
 		{"fall back", Observer{Latitude: 52.52, Longitude: 13.405}, time.Date(2026, 10, 24, 12, 0, 0, 0, berlin)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for name, interval := range map[string]func(Observer, time.Time) (time.Time, time.Time, error){
-				"daylight": Daylight, "civil night": CivilNight, "sunset to sunrise": SunsetToSunrise,
+			for name, interval := range map[string]func(Observer, time.Time) (Interval, error){
+				"daylight": Observer.Daylight, "civil night": Observer.CivilNight, "sunset to sunrise": Observer.SunsetToSunrise,
 			} {
-				start, end, err := interval(tc.observer, tc.date)
+				span, err := interval(tc.observer, tc.date)
+				start, end := span.Start, span.End
 				if err != nil || !sameCalendarDay(start, tc.date) || end.Sub(start) < 6*time.Hour || end.Sub(start) > 18*time.Hour {
 					t.Errorf("%s: %v to %v: %v", name, start, end, err)
 				}

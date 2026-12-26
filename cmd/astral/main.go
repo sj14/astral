@@ -21,10 +21,6 @@ var (
 	date    = "undefined"
 )
 
-const (
-	dashes = "┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
-)
-
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -38,6 +34,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 
 	var (
+		zoneFlag      = fs.String("tz", "", "IANA time zone for event dates and display, e.g. Europe/Berlin.")
 		timeFlag      = fs.String("time", time.Now().Format(time.RFC3339), "Day/time used for the calculation.")
 		latFlag       = fs.Float64("lat", 0, "Latitude of the observer. Northern latitudes should be positive.")
 		longFlag      = fs.Float64("long", 0, "Longitude of the observer. Eastern longitudes should be positive.")
@@ -61,13 +58,26 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	observer := astral.Observer{Latitude: *latFlag, Longitude: *longFlag, Elevation: *elevationFlag}
 
+	if err := observer.Validate(); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
 	t, err := time.Parse(time.RFC3339, *timeFlag)
 	if err != nil {
 		fmt.Fprintf(stderr, "failed parsing time: %v\n", err)
 		return 1
 	}
 
-	events := calculateEvents(observer, t, stderr)
+	if *zoneFlag != "" {
+		loc, err := time.LoadLocation(*zoneFlag)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		t = t.In(loc)
+	}
+	colors := aurora.New(aurora.WithColors(useColor(stdout)))
+	events := calculateEvents(observer, t, stderr, colors)
 	moonPhase := astral.MoonPhase(t)
 	moonDesc, err := astral.MoonPhaseDescription(moonPhase)
 	if err != nil {
@@ -80,86 +90,96 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Date/Time\t%v\n", t.Format(time.UnixDate))
 	fmt.Fprintf(stdout, "Latitude\t%v\nLongitude\t%v\nElevation\t%v\n", *latFlag, *longFlag, *elevationFlag)
 	fmt.Fprintln(stdout)
-	fmt.Fprintf(stdout, "Daylight\t%s\n", formatInterval(astral.Daylight(observer, t)))
-	fmt.Fprintf(stdout, "Night-Time\t%s\n", formatInterval(astral.SunsetToSunrise(observer, t)))
+	fmt.Fprintf(stdout, "Daylight\t%s\n", formatInterval(observer.Daylight(t)))
+	fmt.Fprintf(stdout, "Night-Time\t%s\n", formatInterval(observer.SunsetToSunrise(t)))
 	fmt.Fprintf(stdout, "Moon Phase\t%v (%.2f)\n", moonDesc, moonPhase)
 	fmt.Fprintln(stdout)
-	printEvents(stdout, events, t)
+	printEvents(stdout, events, t, colors)
 
 	return 0
 }
 
-func calculateEvents(observer astral.Observer, t time.Time, stderr io.Writer) []event {
+func useColor(w io.Writer) bool {
+	file, ok := w.(*os.File)
+	if !ok || os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
+		return false
+	}
+	info, err := file.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+func calculateEvents(observer astral.Observer, t time.Time, stderr io.Writer, colors *aurora.Aurora) []event {
 	events := []event{{t: t, current: true}}
 	// addEvent records an event for display, unless err is non-nil (in which
 	// case the event never occurred and its zero-value time must not be shown).
-	addEvent := func(at time.Time, err error, color aurora.Value, desc string) {
+	addEvent := func(at time.Time, err error, ev event) {
 		if err != nil {
-			fmt.Fprintf(stderr, "%s: %v\n", strings.SplitN(desc, "  ", 2)[0], err)
+			fmt.Fprintf(stderr, "%s: %v\n", ev.name, err)
 			return
 		}
-		events = append(events, event{t: at, color: color, desc: desc})
+		ev.t = at
+		events = append(events, ev)
 	}
 
-	dawnCivil, err := astral.Dawn(observer, t, astral.DepressionCivil)
-	addEvent(dawnCivil, err, aurora.BgIndex(111, " "), "Dawn (Civil)         Twilight Start    Blue Hour Start")
+	dawnCivil, err := observer.Dawn(t, astral.Civil)
+	addEvent(dawnCivil, err, event{name: "Dawn (Civil)", color: colors.BgIndex(111, " "), twilight: "Twilight Start", blueHour: "Blue Hour Start"})
 
-	dawnAstronomical, err := astral.Dawn(observer, t, astral.DepressionAstronomical)
-	addEvent(dawnAstronomical, err, aurora.BgGray(8, " "), "Dawn (Astronomical)")
+	dawnAstronomical, err := observer.Dawn(t, astral.Astronomical)
+	addEvent(dawnAstronomical, err, event{name: "Dawn (Astronomical)", color: colors.BgGray(8, " ")})
 
-	dawnNautical, err := astral.Dawn(observer, t, astral.DepressionNautical)
-	addEvent(dawnNautical, err, aurora.BgGray(15, " "), "Dawn (Nautical)")
+	dawnNautical, err := observer.Dawn(t, astral.Nautical)
+	addEvent(dawnNautical, err, event{name: "Dawn (Nautical)", color: colors.BgGray(15, " ")})
 
-	goldenRisingStart, goldenRisingEnd, err := astral.GoldenHour(observer, t, astral.SunDirectionRising)
+	goldenRising, err := observer.GoldenHour(t, astral.Rising)
 	if err != nil {
 		fmt.Fprintf(stderr, "Golden hour (rising): %v\n", err)
 	} else {
-		addEvent(goldenRisingStart, nil, aurora.BgIndex(208, " "), "Golden Hour Start                      Blue Hour End")
-		addEvent(goldenRisingEnd, nil, aurora.BgIndex(226, " "), "Golden Hour End")
+		addEvent(goldenRising.Start, nil, event{name: "Golden Hour Start", color: colors.BgIndex(208, " "), blueHour: "Blue Hour End"})
+		addEvent(goldenRising.End, nil, event{name: "Golden Hour End", color: colors.BgIndex(226, " ")})
 	}
 
-	sunrise, sunriseErr := astral.Sunrise(observer, t)
-	addEvent(sunrise, sunriseErr, aurora.BgIndex(214, " "), "Sunrise              Twilight End")
+	sunrise, sunriseErr := observer.Sunrise(t)
+	addEvent(sunrise, sunriseErr, event{name: "Sunrise", color: colors.BgIndex(214, " "), twilight: "Twilight End"})
 
-	noon := astral.Noon(observer, t)
-	addEvent(noon, nil, aurora.BgIndex(226, " "), "Noon")
+	noon := observer.Noon(t)
+	addEvent(noon, nil, event{name: "Noon", color: colors.BgIndex(226, " ")})
 
-	goldenSettingStart, goldenSettingEnd, err := astral.GoldenHour(observer, t, astral.SunDirectionSetting)
+	goldenSetting, err := observer.GoldenHour(t, astral.Setting)
 	if err != nil {
 		fmt.Fprintf(stderr, "Golden hour (setting): %v\n", err)
 	} else {
-		addEvent(goldenSettingStart, nil, aurora.BgIndex(214, " "), "Golden Hour Start")
-		addEvent(goldenSettingEnd, nil, aurora.BgIndex(111, " "), "Golden Hour End                        Blue Hour Start")
+		addEvent(goldenSetting.Start, nil, event{name: "Golden Hour Start", color: colors.BgIndex(214, " ")})
+		addEvent(goldenSetting.End, nil, event{name: "Golden Hour End", color: colors.BgIndex(111, " "), blueHour: "Blue Hour Start"})
 	}
 
-	sunset, sunsetErr := astral.Sunset(observer, t)
-	addEvent(sunset, sunsetErr, aurora.BgIndex(208, " "), "Sunset               Twilight Start")
+	sunset, sunsetErr := observer.Sunset(t)
+	addEvent(sunset, sunsetErr, event{name: "Sunset", color: colors.BgIndex(208, " "), twilight: "Twilight Start"})
 
-	duskCivil, err := astral.Dusk(observer, t, astral.DepressionCivil)
-	addEvent(duskCivil, err, aurora.BgGray(18, " "), "Dusk (Civil)         Twilight End      Blue Hour End ")
+	duskCivil, err := observer.Dusk(t, astral.Civil)
+	addEvent(duskCivil, err, event{name: "Dusk (Civil)", color: colors.BgGray(18, " "), twilight: "Twilight End", blueHour: "Blue Hour End"})
 
-	duskNautical, err := astral.Dusk(observer, t, astral.DepressionNautical)
-	addEvent(duskNautical, err, aurora.BgGray(15, " "), "Dusk (Nautical)")
+	duskNautical, err := observer.Dusk(t, astral.Nautical)
+	addEvent(duskNautical, err, event{name: "Dusk (Nautical)", color: colors.BgGray(15, " ")})
 
-	duskAstronomical, err := astral.Dusk(observer, t, astral.DepressionAstronomical)
-	addEvent(duskAstronomical, err, aurora.BgGray(8, " "), "Dusk (Astronomical)")
+	duskAstronomical, err := observer.Dusk(t, astral.Astronomical)
+	addEvent(duskAstronomical, err, event{name: "Dusk (Astronomical)", color: colors.BgGray(8, " ")})
 
-	midnight := astral.Midnight(observer, t)
-	addEvent(midnight, nil, aurora.BgBlack(" "), "Midnight")
+	midnight := observer.Midnight(t)
+	addEvent(midnight, nil, event{name: "Midnight", color: colors.BgBlack(" ")})
 
-	moonrise, err := astral.Moonrise(observer, t)
-	addEvent(moonrise, err, aurora.BgGray(20, " "), "Moonrise")
-	moonset, err := astral.Moonset(observer, t)
-	addEvent(moonset, err, aurora.BgGray(12, " "), "Moonset")
+	moonrise, err := observer.Moonrise(t)
+	addEvent(moonrise, err, event{name: "Moonrise", color: colors.BgGray(20, " ")})
+	moonset, err := observer.Moonset(t)
+	addEvent(moonset, err, event{name: "Moonset", color: colors.BgGray(12, " ")})
 
 	return events
 }
 
-func formatInterval(start, end time.Time, err error) string {
+func formatInterval(interval astral.Interval, err error) string {
 	if err != nil {
 		return "n/a"
 	}
-	return end.Sub(start).Truncate(time.Second).String()
+	return interval.Duration().Truncate(time.Second).String()
 }
 
 const (
@@ -167,17 +187,13 @@ const (
 	timeFormat     = "15:04"
 )
 
-func printEvents(w io.Writer, events []event, t time.Time) {
-	lastColor := aurora.BgBlack(" ")
+func printEvents(w io.Writer, events []event, t time.Time, colors *aurora.Aurora) {
+	dashes := strings.Repeat("┈", 54)
+	lastColor := colors.BgBlack(" ")
 	for _, ev := range events {
 		agoOrUntil := formatOffset(ev.t.Sub(t))
 		if ev.current {
-			prefixDashesCount := len(dateTimeFormat) - len(timeFormat) - 1
-			if prefixDashesCount < 0 {
-				prefixDashesCount = 0
-			}
-
-			prefixDashes := strings.Repeat("┈", prefixDashesCount)
+			prefixDashes := strings.Repeat("┈", len(dateTimeFormat)-len(timeFormat)-1)
 			midDashes := strings.Repeat("┈", len(agoOrUntil)+2)
 			tStr := ev.t.Format(timeFormat)
 
@@ -186,7 +202,8 @@ func printEvents(w io.Writer, events []event, t time.Time) {
 		}
 
 		lastColor = ev.color
-		fmt.Fprintf(w, "%v (%v) %v %v\n", ev.t.Format(dateTimeFormat), agoOrUntil, ev.color, ev.desc)
+		desc := fmt.Sprintf("%-21s%-18s%s", ev.name, ev.twilight, ev.blueHour)
+		fmt.Fprintf(w, "%v (%v) %v %s\n", ev.t.Format(dateTimeFormat), agoOrUntil, ev.color, strings.TrimRight(desc, " "))
 	}
 }
 
@@ -200,8 +217,8 @@ func formatOffset(d time.Duration) string {
 }
 
 type event struct {
-	current bool
-	t       time.Time
-	color   aurora.Value
-	desc    string
+	current                  bool
+	t                        time.Time
+	color                    aurora.Value
+	name, twilight, blueHour string
 }

@@ -111,6 +111,9 @@ func moonPosition(observer Observer, at time.Time) lunarPosition {
 }
 
 func moonEvent(observer Observer, date time.Time, rising bool) (time.Time, error) {
+	if err := observer.Validate(); err != nil {
+		return time.Time{}, err
+	}
 	year, month, day := date.Date()
 	start := time.Date(year, month, day, 0, 0, 0, 0, date.Location())
 	end := time.Date(year, month, day+1, 0, 0, 0, 0, date.Location())
