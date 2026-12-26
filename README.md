@@ -84,8 +84,12 @@ for the Sun; `astral.Geometric` excludes it.
   to `TimeAtElevation`.
 * `MoonPhase(at)` returns a `Phase`. Replace `MoonPhaseDescription(phase)`
   with `phase.String()` and use `float64(phase)` for numeric calculations.
-* Check `errors.Is(err, astral.ErrNoEvent)` when solar crossings fall outside
-  the requested calendar date.
+* `errors.Is(err, astral.ErrNoEvent)` matches any missing solar or lunar
+  crossing. Check specific errors first if you need to distinguish polar
+  day or night from a date with only one crossing.
+* `TimeAtElevation`, dawn, dusk, golden hour and blue hour measure the
+  Sun's center relative to the horizontal, as `SunPosition` does. Sunrise and
+  sunset still account for the dip of the horizon at the observer’s height.
 * `TimeAtElevation` accepts elevations from −90° to 90°. For the old 166°
   shorthand, use 14° and `astral.Setting`.
 * Call `observer.Validate()` before using untrusted coordinates. Event methods
@@ -170,7 +174,7 @@ Latitude	51.58
 Longitude	6.52
 Elevation	0
 
-Daylight	14h48m10s
+Daylight	14h48m11s
 Night-Time	9h9m55s
 Moon Phase	Waning Gibbous (17.96)
 
@@ -179,7 +183,7 @@ Apr 30 01:31 (-19:41)   Midnight
 Apr 30 03:39 (-17:32)   Dawn (Astronomical)
 Apr 30 04:39 (-16:32)   Dawn (Nautical)
 Apr 30 05:28 (-15:43)   Dawn (Civil)         Twilight Start    Blue Hour Start
-Apr 30 05:43 (-15:28)   Golden Hour Start                      Blue Hour End
+Apr 30 05:43 (-15:28)   Golden Hour Start    Blue Hour End
 Apr 30 06:07 (-15:04)   Sunrise              Twilight End
 Apr 30 06:53 (-14:18)   Golden Hour End
 Apr 30 08:12 (-13:00)   Moonset
@@ -189,7 +193,7 @@ Apr 30 13:31 (-07:40)   Rahukaalam End
 Apr 30 20:09 (-01:02)   Golden Hour Start
 Apr 30 20:55 (-00:16)   Sunset               Twilight Start
 ┈┈┈┈┈┈ 21:12 ┈┈┈┈┈┈┈┈   ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
-Apr 30 21:19 (+00:07)   Golden Hour End                        Blue Hour Start
+Apr 30 21:19 (+00:07)   Golden Hour End      Blue Hour Start
 Apr 30 21:34 (+00:22)   Dusk (Civil)         Twilight End      Blue Hour End
 Apr 30 22:24 (+01:12)   Dusk (Nautical)
 Apr 30 23:25 (+02:13)   Dusk (Astronomical)

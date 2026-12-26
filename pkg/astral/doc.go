@@ -6,6 +6,7 @@
 //
 // Sunrise and sunset account for standard atmospheric refraction and observer
 // height. Actual conditions can shift observed times, especially near the poles.
-// Use errors.Is to identify missing crossings, including ErrAlwaysAbove,
+// Use errors.Is(err, ErrNoEvent) for any missing crossing. More specific
+// errors include ErrAlwaysAbove,
 // ErrAlwaysBelow, ErrElevationNotReached, ErrNoMoonrise and ErrNoMoonset.
 package astral

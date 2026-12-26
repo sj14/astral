@@ -15,7 +15,7 @@ func MeanSiderealTime(at time.Time, longitude float64) float64 {
 func meanSiderealTime(jd, longitude float64) float64 {
 	t := julianCentury(jd)
 	greenwich := 280.46061837 + 360.98564736629*(jd-julianJ2000) + t*t*(0.000387933-t/38710000)
-	return properAngle(greenwich + longitude)
+	return normalizeDegrees(greenwich + longitude)
 }
 
 // lunarCoordinates returns geocentric ecliptic longitude and latitude in
@@ -75,7 +75,7 @@ type lunarPosition struct {
 	distance float64 // km from the observer
 }
 
-func (observer Observer) moonPosition(at time.Time) lunarPosition {
+func (o Observer) moonPosition(at time.Time) lunarPosition {
 	jd := JulianDay(at)
 	// The lunar ephemeris uses terrestrial time. Approximate TT-UTC for modern dates.
 	const ttOffset = 69.184 / 86400
@@ -89,73 +89,38 @@ func (observer Observer) moonPosition(at time.Time) lunarPosition {
 	sinBeta, cosBeta := math.Sincos(lat)
 	ra := math.Atan2(sinLon*cosOb-math.Tan(lat)*sinOb, cosLon)
 	dec := math.Asin(sinBeta*cosOb + cosBeta*sinOb*sinLon)
-	hourAngle := radians(meanSiderealTime(jd, observer.Longitude)) - ra
+	hourAngle := radians(meanSiderealTime(jd, o.Longitude)) - ra
 
 	// Project the Earth-to-Moon vector onto the observer's east, north and
 	// up axes. Subtract the observer's radius to account for lunar parallax.
 	const earthRadius = 6378.14 // km
-	east, north, up := horizontalComponents(observer.Latitude, dec, hourAngle)
+	east, north, up := horizontalComponents(o.Latitude, dec, hourAngle)
 	east *= distance
 	north *= distance
-	up = up*distance - earthRadius - observer.Elevation/1000
+	up = up*distance - earthRadius - o.Elevation/1000
 	horizontal := math.Hypot(east, north)
 	return lunarPosition{
-		Position: Position{
-			Azimuth:   properAngle(degrees(math.Atan2(east, north))),
-			Elevation: degrees(math.Atan2(up, horizontal)),
-		},
+		Position: horizontalPosition(east, north, up),
 		distance: math.Hypot(horizontal, up),
 	}
 }
 
-func (observer Observer) moonEvent(date time.Time, direction Direction) (time.Time, error) {
-	if err := observer.Validate(); err != nil {
+func (o Observer) moonEvent(date time.Time, direction Direction) (time.Time, error) {
+	if err := o.Validate(); err != nil {
 		return time.Time{}, err
 	}
-	year, month, day := date.Date()
-	start := time.Date(year, month, day, 0, 0, 0, 0, date.Location())
-	end := time.Date(year, month, day+1, 0, 0, 0, 0, date.Location())
 	const horizonRefraction = 34.0 / 60 // degrees
 	const moonRadius = 1737.4           // km
-	dip := horizonDip(observer.Elevation)
-	// Orient both searches so that the requested crossing goes from negative
-	// to positive. The upper limb is one angular radius above the center.
+	dip := horizonDip(o.Elevation)
+	// The upper limb is one angular radius above the center.
 	height := func(at time.Time) float64 {
-		p := observer.moonPosition(at)
+		p := o.moonPosition(at)
 		radius := degrees(math.Asin(moonRadius / p.distance))
-		h := p.Elevation + radius + horizonRefraction + dip
-		if direction == Setting {
-			return -h
-		}
-		return h
+		return p.Elevation + radius + horizonRefraction + dip
 	}
-
-	// Near a grazing transit both crossings can occur in a short interval.
-	// Reduce the step near the horizon, then bisect a crossing to one second.
-	lo := start
-	h := height(lo)
-	for lo.Before(end) {
-		step := 5 * time.Minute
-		if math.Abs(h) < 0.1 {
-			step = 30 * time.Second
-		}
-		hi := lo.Add(step)
-		if hi.After(end) {
-			hi = end
-		}
-		next := height(hi)
-		if h <= 0 && next > 0 {
-			for hi.Sub(lo) > time.Second {
-				mid := lo.Add(hi.Sub(lo) / 2)
-				if height(mid) > 0 {
-					hi = mid
-				} else {
-					lo = mid
-				}
-			}
-			return lo.Add(hi.Sub(lo) / 2), nil
-		}
-		lo, h = hi, next
+	at, err := findCrossing(localDay(date), direction, height)
+	if err == nil {
+		return at, nil
 	}
 	if direction == Rising {
 		return time.Time{}, ErrNoMoonrise

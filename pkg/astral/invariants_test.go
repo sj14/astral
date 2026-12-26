@@ -26,6 +26,30 @@ func TestPositionInvariants(t *testing.T) {
 	}
 }
 
+func TestElevationRoundTrip(t *testing.T) {
+	date := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	o := Observer{Latitude: 52, Elevation: 2000}
+	for _, refraction := range []Refraction{Geometric, Apparent} {
+		for _, direction := range []Direction{Rising, Setting} {
+			for _, target := range []float64{Civil, 0, 30} {
+				at, err := o.TimeAtElevation(date, target, direction, refraction)
+				if err != nil {
+					t.Fatal(err)
+				}
+				almostEqualFloat(t, o.SunPosition(at, refraction).Elevation, target, 0.00001)
+			}
+		}
+	}
+	dawn, err := o.Dawn(date, Civil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	twilight, err := o.Twilight(date, Rising)
+	if err != nil || !twilight.Start.Equal(dawn) {
+		t.Fatalf("dawn %v, twilight %+v: %v", dawn, twilight, err)
+	}
+}
+
 func TestEventInvariants(t *testing.T) {
 	for month := time.January; month <= time.December; month++ {
 		date := time.Date(2026, month, 15, 12, 0, 0, 0, time.FixedZone("UTC-8", -8*3600))

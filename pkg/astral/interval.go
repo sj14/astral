@@ -9,24 +9,24 @@ type Interval struct{ Start, End time.Time }
 func (i Interval) Duration() time.Duration { return i.End.Sub(i.Start) }
 
 // Daylight returns sunrise on date and the following sunset.
-func (observer Observer) Daylight(date time.Time) (Interval, error) {
-	return solarInterval(date, observer.Sunrise, observer.Sunset)
+func (o Observer) Daylight(date time.Time) (Interval, error) {
+	return solarInterval(date, o.Sunrise, o.Sunset)
 }
 
 // SunsetToSunrise returns sunset on date and the following sunrise.
-func (observer Observer) SunsetToSunrise(date time.Time) (Interval, error) {
-	return solarInterval(date, observer.Sunset, observer.Sunrise)
+func (o Observer) SunsetToSunrise(date time.Time) (Interval, error) {
+	return solarInterval(date, o.Sunset, o.Sunrise)
 }
 
 // Rahukaalam returns the weekday-specific eighth of daylight on date.
-func (observer Observer) Rahukaalam(date time.Time) (Interval, error) {
-	return rahukaalam(observer.Daylight(date))
+func (o Observer) Rahukaalam(date time.Time) (Interval, error) {
+	return rahukaalam(o.Daylight(date))
 }
 
 // NightRahukaalam uses the night beginning at sunset on date and the
 // weekday of that sunset, even when the selected eighth falls after midnight.
-func (observer Observer) NightRahukaalam(date time.Time) (Interval, error) {
-	return rahukaalam(observer.SunsetToSunrise(date))
+func (o Observer) NightRahukaalam(date time.Time) (Interval, error) {
+	return rahukaalam(o.SunsetToSunrise(date))
 }
 
 func rahukaalam(span Interval, err error) (Interval, error) {
@@ -49,9 +49,9 @@ func (span Interval) Rahukaalam() Interval {
 }
 
 // CivilNight returns civil dusk on date and the following civil dawn.
-func (observer Observer) CivilNight(date time.Time) (Interval, error) {
-	dusk := func(d time.Time) (time.Time, error) { return observer.Dusk(d, Civil) }
-	dawn := func(d time.Time) (time.Time, error) { return observer.Dawn(d, Civil) }
+func (o Observer) CivilNight(date time.Time) (Interval, error) {
+	dusk := func(d time.Time) (time.Time, error) { return o.Dusk(d, Civil) }
+	dawn := func(d time.Time) (time.Time, error) { return o.Dawn(d, Civil) }
 	return solarInterval(date, dusk, dawn)
 }
 
@@ -63,7 +63,7 @@ func solarInterval(date time.Time, first, last func(time.Time) (time.Time, error
 	// The calendar day can begin during either daylight or darkness.
 	end, err := last(date)
 	if err != nil || !end.After(start) {
-		end, err = last(date.AddDate(0, 0, 1))
+		end, err = last(localDay(date).End)
 	}
 	if err != nil {
 		return Interval{}, err
@@ -78,18 +78,48 @@ func solarInterval(date time.Time, first, last func(time.Time) (time.Time, error
 // If the sun does not cross the horizon, Twilight returns ErrAlwaysBelow or
 // ErrAlwaysAbove. If it crosses the horizon but never reaches -6 degrees,
 // Twilight returns ErrElevationNotReached.
-func (observer Observer) Twilight(date time.Time, direction Direction) (Interval, error) {
-	return observer.periodOnDate(date, Civil, horizonElevation, direction, "twilight", horizonError)
+func (o Observer) Twilight(date time.Time, direction Direction) (Interval, error) {
+	anchor, err := o.horizonCrossing(date, direction)
+	if err != nil {
+		return Interval{}, err
+	}
+	return o.solarPeriod(anchor, Civil, direction)
 }
 
 // GoldenHour returns the interval between solar elevations of -4° and +6°.
 // The +6° crossing falls on date.
-func (observer Observer) GoldenHour(date time.Time, direction Direction) (Interval, error) {
-	return observer.periodOnDate(date, -4, 6, direction, "golden hour", elevationError)
+func (o Observer) GoldenHour(date time.Time, direction Direction) (Interval, error) {
+	anchor, err := o.TimeAtElevation(date, 6, direction, Apparent)
+	if err != nil {
+		return Interval{}, err
+	}
+	return o.solarPeriod(anchor, -4, direction)
 }
 
 // BlueHour returns the interval between solar elevations of -6° and -4°.
 // The -4° crossing falls on date.
-func (observer Observer) BlueHour(date time.Time, direction Direction) (Interval, error) {
-	return observer.periodOnDate(date, Civil, -4, direction, "blue hour", elevationError)
+func (o Observer) BlueHour(date time.Time, direction Direction) (Interval, error) {
+	anchor, err := o.TimeAtElevation(date, -4, direction, Apparent)
+	if err != nil {
+		return Interval{}, err
+	}
+	return o.solarPeriod(anchor, Civil, direction)
+}
+
+// Search the same half of the solar cycle, even across local midnight.
+func (o Observer) solarPeriod(anchor time.Time, lower float64, direction Direction) (Interval, error) {
+	span := Interval{Start: anchor, End: anchor.Add(12 * time.Hour)}
+	if direction == Rising {
+		span = Interval{Start: anchor.Add(-12 * time.Hour), End: anchor}
+	}
+	edge, err := findCrossing(span, direction, func(at time.Time) float64 {
+		return o.SunPosition(at, Apparent).Elevation - lower
+	})
+	if err != nil {
+		return Interval{}, ErrElevationNotReached
+	}
+	if direction == Rising {
+		return Interval{Start: edge, End: anchor}, nil
+	}
+	return Interval{Start: anchor, End: edge}, nil
 }

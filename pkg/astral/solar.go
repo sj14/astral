@@ -1,24 +1,16 @@
 package astral
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"time"
 )
 
-// utcOffsetOnDate measures an offset from UTC midnight of the supplied calendar date.
-func utcOffsetOnDate(date time.Time, offset time.Duration) time.Time {
-	y, m, d := date.Date()
-	midnight := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-	return midnight.Add(offset).In(date.Location())
-}
-
 func minutesToDuration(minutes float64) time.Duration {
 	return time.Duration(minutes * float64(time.Minute))
 }
 
-// Calculate the geometric mean longitude of the sun.
+// Solar coordinates and atmospheric refraction follow the NOAA solar calculator.
 func sunMeanLongitude(jc float64) float64 {
 	l0 := 280.46646 + jc*(36000.76983+0.0003032*jc)
 	return math.Mod(l0, 360)
@@ -102,15 +94,6 @@ func equationOfTime(jc float64) float64 {
 	return degrees(equation) * 4.0
 }
 
-var (
-	errAboveTarget = errors.New("above target elevation")
-	errBelowTarget = errors.New("below target elevation")
-)
-
-func unreachable(err error) bool {
-	return err == errAboveTarget || err == errBelowTarget
-}
-
 func horizonError(err error) error {
 	switch err {
 	case errAboveTarget:
@@ -121,38 +104,7 @@ func horizonError(err error) error {
 	return err
 }
 
-// hourAngle returns the signed hour angle in radians for a corrected zenith in degrees.
-func hourAngle(latitude, declination, zenith, correction float64, direction Direction, estimate bool) (float64, error) {
-	latitudeRad := radians(latitude)
-	declinationRad := radians(declination)
-	zenithRad := radians(zenith + correction)
-
-	h := (math.Cos(zenithRad) - math.Sin(latitudeRad)*math.Sin(declinationRad)) / (math.Cos(latitudeRad) * math.Cos(declinationRad))
-
-	// h is the cosine of the hour angle. Outside [-1, 1], the required
-	// altitude is above the daily maximum or below the daily minimum.
-	// Near polar transitions the crossing may only become possible later
-	// in the solar day. Seed the second pass at the nearest extremum.
-	if estimate {
-		h = max(-1, min(1, h))
-	}
-	if h > 1 {
-		return 0, errBelowTarget
-	}
-	if h < -1 {
-		return 0, errAboveTarget
-	}
-	hourAngle := math.Acos(h)
-	if direction == Setting {
-		hourAngle = -hourAngle
-	}
-	return hourAngle, nil
-}
-
-// Calculate the degrees of refraction of the sun due to the sun's elevation.
-func refractionAtZenith(zenith float64) float64 {
-
-	elevation := 90 - zenith
+func refractionAtElevation(elevation float64) float64 {
 	if elevation >= 85.0 {
 		return 0
 	}
@@ -174,99 +126,21 @@ func refractionAtZenith(zenith float64) float64 {
 	return refractionCorrection
 }
 
-// Limit latitude near the poles where the hour angle becomes singular.
-func solarLatitude(latitude float64) float64 {
-	return max(-89.8, min(89.8, latitude))
-}
-
-const minutesPerDay = 24 * 60
-
-func (observer Observer) solarTransit(date time.Time, elevation float64, direction Direction, refraction Refraction) (time.Time, error) {
-	zenith := 90 - elevation
-	latitude := solarLatitude(observer.Latitude)
-
-	correction := horizonDip(observer.Elevation)
-	if refraction == Apparent {
-		correction += refractionAtZenith(zenith + correction)
-	}
-
-	jd := julianMidnight(date)
-	adjustment := 0.0
-	timeUTC := 0.0
-
-	for i := 0; i < 2; i++ {
-		jc := julianCentury(jd + adjustment)
-		solarDec := sunDeclination(jc)
-
-		angle, err := hourAngle(latitude, solarDec, zenith, correction, direction, i == 0)
-		if err != nil {
-			return time.Time{}, err
-		}
-
-		delta := -observer.Longitude - degrees(angle)
-		offset := delta*4.0 - equationOfTime(jc)
-		timeUTC = minutesPerDay/2 + offset
-		adjustment = timeUTC / minutesPerDay
-	}
-
-	return utcOffsetOnDate(date, minutesToDuration(timeUTC)), nil
-}
-
-// sameCalendarDay reports whether t falls on the same calendar day as date,
-// in date's location.
-func sameCalendarDay(t, date time.Time) bool {
-	ty, tm, td := t.In(date.Location()).Date()
-	dy, dm, dd := date.Date()
-	return ty == dy && tm == dm && td == dd
-}
-
-// transitOnDate also returns the solar day so both ends of a period
-// belong to the same rise or set, even across local midnight.
-func (observer Observer) transitOnDate(date time.Time, elevation float64, direction Direction, event string, refraction Refraction) (time.Time, time.Time, error) {
-	if err := observer.Validate(); err != nil {
-		return time.Time{}, time.Time{}, err
+func (o Observer) solarCrossing(date time.Time, elevation float64, direction Direction, refraction Refraction) (time.Time, error) {
+	if err := o.Validate(); err != nil {
+		return time.Time{}, err
 	}
 	if direction != Rising && direction != Setting {
-		return time.Time{}, time.Time{}, fmt.Errorf("invalid direction: %d", direction)
+		return time.Time{}, fmt.Errorf("invalid direction: %d", direction)
 	}
-	var firstErr error
-	for _, days := range []int{0, -1, 1} {
-		solarDay := date.AddDate(0, 0, days)
-		at, err := observer.solarTransit(solarDay, elevation, direction, refraction)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
-		}
-		if sameCalendarDay(at, date) {
-			return at, solarDay, nil
-		}
-	}
-	if firstErr == nil {
-		firstErr = fmt.Errorf("%s: %w", event, ErrNoEvent)
-	}
-	return time.Time{}, time.Time{}, firstErr
+	return findCrossing(localDay(date), direction, func(at time.Time) float64 {
+		return o.SunPosition(at, refraction).Elevation - elevation
+	})
 }
 
-func elevationError(err error) error {
-	if unreachable(err) {
-		return ErrElevationNotReached
-	}
-	return err
-}
-
-func (observer Observer) periodOnDate(date time.Time, lower, upper float64, direction Direction, event string, upperError func(error) error) (Interval, error) {
-	day, solarDay, err := observer.transitOnDate(date, upper, direction, event, Apparent)
-	if err != nil {
-		return Interval{}, upperError(err)
-	}
-	night, err := observer.solarTransit(solarDay, lower, direction, Apparent)
-	if err != nil {
-		return Interval{}, elevationError(err)
-	}
-	if direction == Rising {
-		return Interval{Start: night, End: day}, nil
-	}
-	return Interval{Start: day, End: night}, nil
+func (o Observer) horizonCrossing(date time.Time, direction Direction) (time.Time, error) {
+	// Keep the standard upper-limb correction separate from center elevations.
+	limb := horizonElevation - horizonDip(o.Elevation)
+	at, err := o.solarCrossing(date, limb-refractionAtElevation(limb), direction, Geometric)
+	return at, horizonError(err)
 }

@@ -36,7 +36,7 @@ func TestJulianMidnight(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := julianMidnight(tt.args.date)
+			got := JulianDay(tt.args.date.Truncate(24 * time.Hour))
 			if tt.want != got {
 				t.FailNow()
 			}

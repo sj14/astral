@@ -21,14 +21,22 @@ func radians(deg float64) float64 {
 	return deg * (math.Pi / 180)
 }
 
-func properAngle(value float64) float64 {
-	if value > 0.0 {
-		value /= 360.0
-		return (value - math.Floor(value)) * 360.0
+func normalizeDegrees(deg float64) float64 {
+	deg = math.Mod(deg, 360)
+	if deg < 0 {
+		deg += 360
 	}
+	if deg == 360 {
+		return 0
+	} // Rounding after adding 360 to a tiny negative angle.
+	return deg
+}
 
-	tmp := math.Ceil(math.Abs(value / 360.0))
-	return value + tmp*360.0
+func horizontalPosition(east, north, up float64) Position {
+	return Position{
+		Azimuth:   normalizeDegrees(degrees(math.Atan2(east, north))),
+		Elevation: degrees(math.Atan2(up, math.Hypot(east, north))),
+	}
 }
 
 // horizontalComponents projects a unit vector onto the observer's local axes.
