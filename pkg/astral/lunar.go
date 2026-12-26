@@ -14,7 +14,7 @@ func MeanSiderealTime(at time.Time, longitude float64) float64 {
 // Meeus, Astronomical Algorithms, eq. 12.4.
 func meanSiderealTime(jd, longitude float64) float64 {
 	t := julianCentury(jd)
-	greenwich := 280.46061837 + 360.98564736629*(jd-2451545) + t*t*(0.000387933-t/38710000)
+	greenwich := 280.46061837 + 360.98564736629*(jd-julianJ2000) + t*t*(0.000387933-t/38710000)
 	return properAngle(greenwich + longitude)
 }
 

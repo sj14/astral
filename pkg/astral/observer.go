@@ -16,9 +16,6 @@ func horizonDip(elevation float64) float64 {
 		return 0
 	}
 
-	r := 6356900.0 // radius of the earth
-	a1 := r
-	h1 := r + elevation
-	theta1 := math.Acos(a1 / h1)
-	return degrees(theta1)
+	const earthRadius = 6356900 // metres
+	return degrees(math.Acos(earthRadius / (earthRadius + elevation)))
 }

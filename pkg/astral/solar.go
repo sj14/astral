@@ -164,16 +164,18 @@ type transitOptions struct {
 	geometric bool
 }
 
+// Limit latitude near the poles where the hour angle becomes singular.
+func solarLatitude(latitude float64) float64 {
+	return max(-89.8, min(89.8, latitude))
+}
+
+const minutesPerDay = 24 * 60
+
 // If utcDay is set, a time
 // before the start of the UTC day is moved to the next day, like in the Python original.
 // Otherwise, the transit of the solar day at the observer's longitude is returned.
 func solarTransit(observer Observer, date time.Time, zenith float64, direction SunDirection, options transitOptions) (time.Time, error) {
-	latitude := observer.Latitude
-	if observer.Latitude > 89.8 {
-		latitude = 89.8
-	} else if observer.Latitude < -89.8 {
-		latitude = -89.8
-	}
+	latitude := solarLatitude(observer.Latitude)
 
 	correction := horizonDip(observer.Elevation)
 	if !options.geometric {
@@ -195,12 +197,12 @@ func solarTransit(observer Observer, date time.Time, zenith float64, direction S
 
 		delta := -observer.Longitude - degrees(angle)
 		offset := delta*4.0 - equationOfTime(jc)
-		if options.utcDay && offset < -720.0 {
-			offset += 1440
+		if options.utcDay && offset < -minutesPerDay/2 {
+			offset += minutesPerDay
 		}
 
-		timeUTC = 720.0 + offset
-		adjustment = timeUTC / 1440.0
+		timeUTC = minutesPerDay/2 + offset
+		adjustment = timeUTC / minutesPerDay
 	}
 
 	return utcOffsetOnDate(date, minutesToDuration(timeUTC)), nil
