@@ -387,7 +387,7 @@ func TestElevation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Elevation(tt.args.observer, tt.args.date, tt.args.refraction)
+			got := SunPosition(tt.args.observer, tt.args.date, tt.args.refraction).Elevation
 			almostEqualFloat(t, got, tt.want, 0.001)
 		})
 	}
@@ -414,7 +414,7 @@ func TestAzimuth(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Azimuth(tt.args.observer, tt.args.date)
+			got := SunPosition(tt.args.observer, tt.args.date, Geometric).Azimuth
 			almostEqualFloat(t, got, tt.want, 0.001)
 		})
 	}
@@ -442,7 +442,7 @@ func TestZenith(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Zenith(tt.args.observer, tt.args.date, tt.args.refraction)
+			got := SunPosition(tt.args.observer, tt.args.date, tt.args.refraction).Zenith()
 			almostEqualFloat(t, got, tt.want, 0.001)
 		})
 	}
@@ -644,7 +644,7 @@ func TestTimeAtElevationLocalDate(t *testing.T) {
 	if !sameCalendarDay(apparent, date) || !sameCalendarDay(geometric, date) || !apparent.Before(geometric) {
 		t.Fatalf("apparent %v, geometric %v", apparent, geometric)
 	}
-	if h := Elevation(observer, geometric, Geometric); h < -0.02 || h > 0.02 {
+	if h := SunPosition(observer, geometric, Geometric).Elevation; h < -0.02 || h > 0.02 {
 		t.Errorf("geometric elevation = %v", h)
 	}
 	later, err := TimeAtElevationWithRefraction(observer, 0, date.Add(12*time.Hour), SunDirectionRising, Apparent)

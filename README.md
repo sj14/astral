@@ -51,15 +51,23 @@ The `astral` package provides the means to calculate the following times of the 
 * blue hour
 * golden hour
 
-plus solar azimuth and elevation at a specific latitude/longitude.
+To calculate multiple angles at the same instant, reuse the returned `Position`:
+
+```go
+at := time.Now()
+sun := astral.SunPosition(berlin, at, astral.Apparent)
+moon := astral.MoonPosition(berlin, at)
+fmt.Println(sun.Azimuth, sun.Elevation, sun.Zenith())
+fmt.Println(moon.Azimuth, moon.Elevation, moon.Zenith())
+```
+
+`SunPosition` replaces `Azimuth`, `Elevation`, `Zenith` and `ZenithAndAzimuth`.
+`MoonPosition` replaces `MoonAzimuth`, `MoonElevation` and `MoonZenith`.
+Both return angles in degrees. Use `astral.Apparent` for solar elevation
+with atmospheric refraction or `astral.Geometric` to exclude it.
+
 `TimeAtElevation` includes atmospheric refraction by default. Use
 `TimeAtElevationWithRefraction` with `astral.Geometric` to exclude it.
-
-`Elevation`, `Zenith`, `ZenithAndAzimuth` and `TimeAtElevationWithRefraction`
-now take `astral.Refraction`. Use `astral.Apparent` for `true` and
-`astral.Geometric` for `false`. Boolean literals still work. Convert existing
-`bool` variables with `astral.Refraction(enabled)` and update function types
-that refer to those signatures.
 
 `Daylight` pairs sunrise on the requested date with the following sunset.
 `SunsetToSunrise` measures the CLI's night interval. `Night` measures civil
@@ -70,7 +78,7 @@ limb on the calendar date in the supplied `time.Time`'s location. They account
 for observer height and standard horizon refraction. Check `ErrNoMoonrise`
 and `ErrNoMoonset` when an event does not occur that day.
 
-`MoonAzimuth`, `MoonElevation`, `MoonZenith` and `MoonPhase` use the supplied
+`MoonPosition` and `MoonPhase` use the supplied
 instant. The angles describe the Moon's center as seen by the observer,
 including parallax and excluding atmospheric refraction. These are approximate
 calculations for modern dates. `JulianDay` and `MeanSiderealTime` are also

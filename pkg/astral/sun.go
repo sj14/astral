@@ -70,8 +70,9 @@ func Midnight(observer Observer, date time.Time) time.Time {
 	return utcOffsetOnDate(date, minutesToDuration(minutes).Truncate(time.Second))
 }
 
-// ZenithAndAzimuth returns the solar zenith and clockwise bearing from north in degrees.
-func ZenithAndAzimuth(observer Observer, at time.Time, refraction Refraction) (float64, float64) {
+// SunPosition returns the Sun's position at the supplied instant.
+// Apparent corrects elevation for atmospheric refraction; Geometric excludes it.
+func SunPosition(observer Observer, at time.Time, refraction Refraction) Position {
 	latitude := solarLatitude(observer.Latitude)
 	longitude := observer.Longitude
 
@@ -109,24 +110,7 @@ func ZenithAndAzimuth(observer Observer, at time.Time, refraction Refraction) (f
 	if refraction == Apparent {
 		zenith -= refractionAtZenith(zenith)
 	}
-	return zenith, azimuth
-}
-
-// Zenith returns the solar zenith angle in degrees.
-func Zenith(observer Observer, at time.Time, refraction Refraction) float64 {
-	zenith, _ := ZenithAndAzimuth(observer, at, refraction)
-	return zenith
-}
-
-// Azimuth returns the solar bearing in degrees clockwise from north.
-func Azimuth(observer Observer, at time.Time) float64 {
-	_, azimuth := ZenithAndAzimuth(observer, at, Apparent)
-	return azimuth
-}
-
-// Elevation returns the solar angle in degrees above the horizontal.
-func Elevation(observer Observer, at time.Time, refraction Refraction) float64 {
-	return 90.0 - Zenith(observer, at, refraction)
+	return Position{Azimuth: azimuth, Elevation: 90 - zenith}
 }
 
 // Dawn returns the time the rising Sun reaches depression degrees below the horizon.

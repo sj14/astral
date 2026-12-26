@@ -2,6 +2,17 @@ package astral
 
 import "math"
 
+// Position describes a body's center in the observer's horizontal coordinates.
+type Position struct {
+	Azimuth   float64 // Degrees clockwise from north, in [0, 360).
+	Elevation float64 // Degrees above the horizontal; negative below it.
+}
+
+// Zenith returns the angle in degrees from directly overhead.
+func (p Position) Zenith() float64 {
+	return 90 - p.Elevation
+}
+
 func degrees(rad float64) float64 {
 	return rad * (180 / math.Pi)
 }
