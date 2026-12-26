@@ -32,11 +32,8 @@ func normalizeDegrees(deg float64) float64 {
 	return deg
 }
 
-func horizontalPosition(east, north, up float64) Position {
-	return Position{
-		Azimuth:   normalizeDegrees(degrees(math.Atan2(east, north))),
-		Elevation: degrees(math.Atan2(up, math.Hypot(east, north))),
-	}
+func azimuth(east, north float64) float64 {
+	return normalizeDegrees(degrees(math.Atan2(east, north)))
 }
 
 // horizontalComponents projects a unit vector onto the observer's local axes.

@@ -12,20 +12,17 @@ func TestRahukaalam(t *testing.T) {
 	for day, part := range []int{2, 7, 5, 6, 4, 3, 8} {
 		date := monday.AddDate(0, 0, day)
 		for _, tc := range []struct {
-			name       string
-			span, rahu func(time.Time) (Interval, error)
+			name string
+			span func(time.Time) (Interval, error)
 		}{
-			{"day", delhi.Daylight, delhi.Rahukaalam},
-			{"night", delhi.SunsetToSunrise, delhi.NightRahukaalam},
+			{"day", delhi.Daylight},
+			{"night", delhi.Night},
 		} {
 			span, err := tc.span(date)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := tc.rahu(date)
-			if err != nil {
-				t.Fatal(err)
-			}
+			got := span.Rahukaalam()
 			eighth := span.Duration() / 8
 			want := span.Start.Add(time.Duration(part-1) * eighth)
 			if got.Start.Sub(want).Abs() >= 8*time.Nanosecond || (got.Duration()-eighth).Abs() > time.Nanosecond {
@@ -55,7 +52,7 @@ func TestSolarIntervals(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for name, interval := range map[string]func(Observer, time.Time) (Interval, error){
-				"daylight": Observer.Daylight, "civil night": Observer.CivilNight, "sunset to sunrise": Observer.SunsetToSunrise,
+				"daylight": Observer.Daylight, "civil night": Observer.CivilNight, "sunset to sunrise": Observer.Night,
 			} {
 				span, err := interval(tc.observer, tc.date)
 				start, end := span.Start, span.End

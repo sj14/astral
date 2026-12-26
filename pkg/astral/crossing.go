@@ -63,7 +63,7 @@ func findCrossing(span Interval, direction Direction, height func(time.Time) flo
 				return at, nil
 			}
 		}
-		if lo.Equal(span.End) {
+		if !lo.Before(span.End) {
 			break
 		}
 		if (direction == Rising && h <= 0 && next > 0) ||
@@ -89,7 +89,7 @@ func findCrossing(span Interval, direction Direction, height func(time.Time) flo
 func hiddenCrossing(start, end time.Time, direction Direction, peak bool, height func(time.Time) float64) (time.Time, bool) {
 	lo, hi := start, end
 	for hi.Sub(lo) >= 2*time.Millisecond {
-		mid := lo.Add((hi.Sub(lo)/2).Truncate(time.Millisecond))
+		mid := lo.Add((hi.Sub(lo) / 2).Truncate(time.Millisecond))
 		h := height(mid)
 		if (peak && h > 0) || (!peak && h < 0) {
 			if (direction == Rising) == peak {

@@ -7,9 +7,38 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logrusorgru/aurora/v4"
 	"github.com/sj14/astral/pkg/astral"
 )
+
+const (
+	colorMoonrise     = 252
+	colorMoonset      = 244
+	colorNautical     = 247
+	colorAstronomical = 240
+	colorRahu         = 99
+	colorMidnight     = 0
+	colorSunrise      = 214
+	colorSunset       = 208
+	colorNoon         = 226
+	colorDawn         = 111
+	colorDusk         = 250
+)
+
+type endpoints struct{ start, end uint8 }
+type periodColors struct{ rising, setting endpoints }
+
+var (
+	goldenColors   = periodColors{rising: endpoints{colorSunset, colorNoon}, setting: endpoints{colorSunrise, colorDawn}}
+	twilightColors = periodColors{rising: endpoints{colorDawn, colorSunrise}, setting: endpoints{colorSunset, colorDusk}}
+	blueColors     = periodColors{rising: endpoints{colorDawn, colorSunset}, setting: endpoints{colorDawn, colorDusk}}
+)
+
+func colorBlock(index uint8, enabled bool) string {
+	if !enabled {
+		return " "
+	}
+	return fmt.Sprintf("\x1b[48;5;%dm \x1b[0m", index)
+}
 
 func useColor(w io.Writer) bool {
 	file, ok := w.(*os.File)
@@ -26,8 +55,7 @@ func printReport(w io.Writer, r report) {
 	fmt.Fprintf(w, "Daylight\t%s\n", formatInterval(r.daylight))
 	fmt.Fprintf(w, "Night-Time\t%s\n", formatInterval(r.night))
 	fmt.Fprintf(w, "Moon Phase\t%v (%.2f)\n\n", r.phase, float64(r.phase))
-	colors := aurora.New(aurora.WithColors(useColor(w)))
-	printEvents(w, r.events, r.at, colors)
+	printEvents(w, r.events, r.at, useColor(w))
 }
 
 func formatInterval(interval astral.Interval) string {
@@ -42,9 +70,9 @@ const (
 	timeFormat     = "15:04"
 )
 
-func printEvents(w io.Writer, events []event, t time.Time, colors *aurora.Aurora) {
+func printEvents(w io.Writer, events []event, t time.Time, colors bool) {
 	dashes := strings.Repeat("┈", 54)
-	lastColor := colors.BgBlack(" ")
+	lastColor := colorBlock(colorMidnight, colors)
 	for len(events) > 0 {
 		ev := events[0]
 		events = events[1:]
@@ -58,7 +86,7 @@ func printEvents(w io.Writer, events []event, t time.Time, colors *aurora.Aurora
 			continue
 		}
 
-		lastColor = colors.BgIndex(aurora.ColorIndex(ev.color), " ")
+		lastColor = colorBlock(ev.color, colors)
 		labels := fmt.Sprintf("%-21s", ev.name)
 		for len(events) > 0 && !events[0].current && events[0].t.Equal(ev.t) {
 			labels += fmt.Sprintf("%-18s", events[0].name)

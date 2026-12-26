@@ -5,19 +5,6 @@ import (
 	"time"
 )
 
-// MeanSiderealTime returns local mean sidereal time in degrees [0, 360).
-// Longitude is positive east of Greenwich. Use zero for Greenwich mean sidereal time.
-func MeanSiderealTime(at time.Time, longitude float64) float64 {
-	return meanSiderealTime(JulianDay(at), longitude)
-}
-
-// Meeus, Astronomical Algorithms, eq. 12.4.
-func meanSiderealTime(jd, longitude float64) float64 {
-	t := julianCentury(jd)
-	greenwich := 280.46061837 + 360.98564736629*(jd-julianJ2000) + t*t*(0.000387933-t/38710000)
-	return normalizeDegrees(greenwich + longitude)
-}
-
 // lunarCoordinates returns geocentric ecliptic longitude and latitude in
 // radians and distance in km. t is measured in Julian centuries from J2000 TT.
 // The argument names follow Meeus, Astronomical Algorithms, chapter 47.
@@ -100,7 +87,10 @@ func (o Observer) moonPosition(at time.Time) lunarPosition {
 	up = up*distance - earthRadius - o.Elevation/1000
 	horizontal := math.Hypot(east, north)
 	return lunarPosition{
-		Position: horizontalPosition(east, north, up),
+		Position: Position{
+			Azimuth:   azimuth(east, north),
+			Elevation: degrees(math.Atan2(up, horizontal)),
+		},
 		distance: math.Hypot(horizontal, up),
 	}
 }
