@@ -51,72 +51,15 @@ func TimeAtElevationWithRefraction(observer Observer, elevation float64, date ti
 // Noon returns solar noon for the supplied date.
 func Noon(observer Observer, date time.Time) time.Time {
 	jc := julianCentury(julianMidnight(date))
-	eqTime := equationOfTime(jc)
-	timeUTC := (720.0 - (4 * observer.Longitude) - eqTime) / 60.0
-
-	hour := int(timeUTC)
-	minute := int((timeUTC - float64(hour)) * 60)
-	second := int((((timeUTC - float64(hour)) * 60.0) - float64(minute)) * 60)
-
-	if second > 59 {
-		second -= 60
-		minute += 1
-	} else if second < 0 {
-		second += 60
-		minute -= 1
-	}
-	if minute > 59 {
-		minute -= 60
-		hour += 1
-	} else if minute < 0 {
-		minute += 60
-		hour -= 1
-	}
-	if hour > 23 {
-		hour -= 24
-		date = date.AddDate(0, 0, 1)
-	} else if hour < 0 {
-		hour += 24
-		date = date.AddDate(0, 0, -1)
-	}
-	noon := time.Date(date.Year(), date.Month(), date.Day(), hour, minute, second, 0, time.UTC).In(date.Location())
-	return noon
+	minutes := 720 - 4*observer.Longitude - equationOfTime(jc)
+	return utcOffsetOnDate(date, minutesToDuration(minutes).Truncate(time.Second))
 }
 
 // Midnight returns solar midnight near the start of date, possibly on the previous day.
 func Midnight(observer Observer, date time.Time) time.Time {
-	jd := julianMidnight(date) + 0.5 // noon
-	newt := julianCentury(jd + 0.5 + -observer.Longitude/360.0)
-
-	eqTime := equationOfTime(newt)
-	timeUTC := (-observer.Longitude * 4.0) - eqTime
-
-	timeUTC = timeUTC / 60.0
-	hour := int(timeUTC)
-	minute := int((timeUTC - float64(hour)) * 60)
-	second := int((((timeUTC - float64(hour)) * 60) - float64(minute)) * 60)
-
-	if second > 59 {
-		second -= 60
-		minute += 1
-	} else if second < 0 {
-		second += 60
-		minute -= 1
-	}
-
-	if minute > 59 {
-		minute -= 60
-		hour += 1
-	} else if minute < 0 {
-		minute += 60
-		hour -= 1
-	}
-
-	if hour < 0 {
-		hour += 24
-		date = date.AddDate(0, 0, -1)
-	}
-	return time.Date(date.Year(), date.Month(), date.Day(), hour, minute, second, 0, time.UTC).In(date.Location())
+	jc := julianCentury(julianMidnight(date) + 1 - observer.Longitude/360)
+	minutes := -4*observer.Longitude - equationOfTime(jc)
+	return utcOffsetOnDate(date, minutesToDuration(minutes).Truncate(time.Second))
 }
 
 // ZenithAndAzimuth returns the solar zenith and clockwise bearing from north in degrees.

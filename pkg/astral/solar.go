@@ -6,10 +6,15 @@ import (
 	"time"
 )
 
-// Convert a floating point number of minutes to a time.Duration
+// utcOffsetOnDate measures an offset from UTC midnight of the supplied calendar date.
+func utcOffsetOnDate(date time.Time, offset time.Duration) time.Time {
+	y, m, d := date.Date()
+	midnight := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	return midnight.Add(offset).In(date.Location())
+}
+
 func minutesToDuration(minutes float64) time.Duration {
-	nanoseconds := time.Duration(minutes * 60000000000)
-	return nanoseconds
+	return time.Duration(minutes * float64(time.Minute))
 }
 
 // Calculate the geometric mean longitude of the sun.
@@ -198,9 +203,7 @@ func solarTransit(observer Observer, date time.Time, zenith float64, direction S
 		adjustment = timeUTC / 1440.0
 	}
 
-	td := minutesToDuration(timeUTC)
-	dt := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC).Add(td).In(date.Location())
-	return dt, nil
+	return utcOffsetOnDate(date, minutesToDuration(timeUTC)), nil
 }
 
 // sameCalendarDay reports whether t falls on the same calendar day as date,
