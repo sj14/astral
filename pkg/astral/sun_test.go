@@ -303,7 +303,7 @@ func TestSolarEventErrors(t *testing.T) {
 			check(err, ErrAlwaysAbove)
 			_, err = tt.civil(tromso, summer, DepressionCivil)
 			check(err, ErrElevationNotReached)
-			_, err = TimeAtElevation(tromso, -6, summer, tt.direction)
+			_, err = TimeAtElevation(tromso, summer, -6, tt.direction, Apparent)
 			check(err, ErrElevationNotReached)
 			_, _, err = GoldenHour(tromso, winter, tt.direction)
 			check(err, ErrElevationNotReached)
@@ -474,7 +474,7 @@ func TestTimeAtElevation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := TimeAtElevation(tt.args.observer, tt.args.elevation, tt.args.date, tt.args.direction)
+			got, err := TimeAtElevation(tt.args.observer, tt.args.date, tt.args.elevation, tt.args.direction, Apparent)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("TimeAtElevation() error = %v, wantErr %v", err, tt.wantErr)
 				return
@@ -517,7 +517,7 @@ func TestDaylight(t *testing.T) {
 	}
 }
 
-func TestNight(t *testing.T) {
+func TestCivilNight(t *testing.T) {
 	type args struct {
 		observer Observer
 		date     time.Time
@@ -533,9 +533,9 @@ func TestNight(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotStart, gotEnd, err := Night(tt.args.observer, tt.args.date)
+			gotStart, gotEnd, err := CivilNight(tt.args.observer, tt.args.date)
 			if (err != nil) != tt.wantErr {
-				t.Errorf("Night() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("CivilNight() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
 			almostEqualTime(t, gotStart, tt.wantStart, 90*time.Second)
@@ -633,11 +633,11 @@ func TestHorizonDip(t *testing.T) {
 func TestTimeAtElevationLocalDate(t *testing.T) {
 	observer := Observer{Latitude: -33.87, Longitude: 151.21}
 	date := time.Date(2024, 4, 8, 0, 0, 0, 0, time.FixedZone("AEST", 10*3600))
-	apparent, err := TimeAtElevation(observer, 0, date, SunDirectionRising)
+	apparent, err := TimeAtElevation(observer, date, 0, SunDirectionRising, Apparent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	geometric, err := TimeAtElevationWithRefraction(observer, 0, date, SunDirectionRising, Geometric)
+	geometric, err := TimeAtElevation(observer, date, 0, SunDirectionRising, Geometric)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -647,7 +647,7 @@ func TestTimeAtElevationLocalDate(t *testing.T) {
 	if h := SunPosition(observer, geometric, Geometric).Elevation; h < -0.02 || h > 0.02 {
 		t.Errorf("geometric elevation = %v", h)
 	}
-	later, err := TimeAtElevationWithRefraction(observer, 0, date.Add(12*time.Hour), SunDirectionRising, Apparent)
+	later, err := TimeAtElevation(observer, date.Add(12*time.Hour), 0, SunDirectionRising, Apparent)
 	if err != nil || !later.Equal(apparent) {
 		t.Errorf("got %v, %v; want %v", later, err, apparent)
 	}

@@ -46,7 +46,7 @@ The `astral` package provides the means to calculate the following times of the 
 * sunset
 * dusk
 * daylight
-* night
+* civil night
 * twilight
 * blue hour
 * golden hour
@@ -66,11 +66,16 @@ fmt.Println(moon.Azimuth, moon.Elevation, moon.Zenith())
 Both return angles in degrees. Use `astral.Apparent` for solar elevation
 with atmospheric refraction or `astral.Geometric` to exclude it.
 
-`TimeAtElevation` includes atmospheric refraction by default. Use
-`TimeAtElevationWithRefraction` with `astral.Geometric` to exclude it.
+`TimeAtElevation` replaces both previous elevation-time functions, including
+`TimeAtElevationWithRefraction`. Move the date before the elevation and pass
+`astral.Apparent` to preserve the old default:
+
+```go
+crossing, err := astral.TimeAtElevation(berlin, time.Now().In(loc), 6, astral.SunDirectionRising, astral.Apparent)
+```
 
 `Daylight` pairs sunrise on the requested date with the following sunset.
-`SunsetToSunrise` measures the CLI's night interval. `Night` measures civil
+`SunsetToSunrise` measures the CLI's night interval. `CivilNight` (formerly `Night`) measures civil
 dusk to the following civil dawn. Each interval can cross midnight.
 
 For the Moon, `Moonrise` and `Moonset` return the first crossing of the upper

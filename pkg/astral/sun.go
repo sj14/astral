@@ -33,16 +33,10 @@ const (
 	DepressionAstronomical float64 = 18.0
 )
 
-// TimeAtElevation returns the time the Sun reaches the specified elevation
-// in degrees, including atmospheric refraction. Values above 90 select the
-// setting Sun at 180 minus the supplied elevation.
-func TimeAtElevation(observer Observer, elevation float64, date time.Time, direction SunDirection) (time.Time, error) {
-	return TimeAtElevationWithRefraction(observer, elevation, date, direction, Apparent)
-}
-
-// TimeAtElevationWithRefraction is like TimeAtElevation but allows callers
-// to disable atmospheric refraction for a geometric elevation.
-func TimeAtElevationWithRefraction(observer Observer, elevation float64, date time.Time, direction SunDirection, refraction Refraction) (time.Time, error) {
+// TimeAtElevation returns when the Sun reaches elevation degrees on date.
+// Use Apparent to include atmospheric refraction or Geometric to exclude it.
+// Values above 90 select the setting Sun at 180 minus the supplied elevation.
+func TimeAtElevation(observer Observer, date time.Time, elevation float64, direction SunDirection, refraction Refraction) (time.Time, error) {
 	if elevation > 90.0 {
 		elevation = 180.0 - elevation
 		direction = SunDirectionSetting
@@ -162,8 +156,8 @@ func SunsetToSunrise(observer Observer, date time.Time) (time.Time, time.Time, e
 	return solarInterval(observer, date, Sunset, Sunrise)
 }
 
-// Night returns civil dusk on date and the following civil dawn.
-func Night(observer Observer, date time.Time) (time.Time, time.Time, error) {
+// CivilNight returns civil dusk on date and the following civil dawn.
+func CivilNight(observer Observer, date time.Time) (time.Time, time.Time, error) {
 	dusk := func(o Observer, d time.Time) (time.Time, error) { return Dusk(o, d, DepressionCivil) }
 	dawn := func(o Observer, d time.Time) (time.Time, error) { return Dawn(o, d, DepressionCivil) }
 	return solarInterval(observer, date, dusk, dawn)
