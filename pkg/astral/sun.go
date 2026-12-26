@@ -80,19 +80,6 @@ func sunTrueLongitude(jc float64) float64 {
 	return l0 + c
 }
 
-// Calculate the sun's true anomaly//
-// func sun_true_anomoly(jc float64) float64 {
-// 	m := sunMeanAnomaly(jc)
-// 	c := sunEquationOfCenter(jc)
-// 	return m + c
-// }
-
-// func sun_rad_vector(jc float64) float64 {
-// 	v := sun_true_anomoly(jc)
-// 	e := earthOrbitEccentricity(jc)
-// 	return (1.000001018 * (1 - e*e)) / (1 + e*math.Cos(radians(v)))
-// }
-
 func sunApparentLongitude(jc float64) float64 {
 	trueLongitude := sunTrueLongitude(jc)
 
@@ -111,16 +98,6 @@ func obliquityCorrection(jc float64) float64 {
 	omega := 125.04 - 1934.136*jc
 	return e0 + 0.00256*math.Cos(radians(omega))
 }
-
-// Calculate the sun's right ascension
-// func sun_rt_ascension(jc float64) float64 {
-// 	oc := obliquityCorrection(jc)
-// 	al := sunApparentLongitude(jc)
-
-// 	tananum := math.Cos(radians(oc)) * math.Sin(radians(al))
-// 	tanadenom := math.Cos(radians(al))
-// 	return degrees(math.Atan2(tananum, tanadenom))
-// }
 
 // Calculate the sun's declination
 func sunDeclination(jc float64) float64 {
@@ -216,20 +193,6 @@ func horizonDip(elevation float64) float64 {
 	h1 := r + elevation
 	theta1 := math.Acos(a1 / h1)
 	return degrees(theta1)
-}
-
-// Calculate the number of degrees to adjust for an obscuring feature
-func adjust_to_obscuring_feature(elevation0, elevation1 float64) float64 {
-	if elevation0 == 0.0 {
-		return 0.0
-	}
-
-	sign := 1.0
-	if elevation0 < 0.0 {
-		sign = -1
-	}
-
-	return sign * degrees(math.Acos(math.Abs(elevation0)/math.Sqrt(math.Pow(elevation0, 2)+math.Pow(elevation1, 2))))
 }
 
 // Calculate the degrees of refraction of the sun due to the sun's elevation.
@@ -830,65 +793,3 @@ func GoldenHour(observer Observer, date time.Time, direction SunDirection) (time
 func BlueHour(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
 	return periodOnDate(observer, date, 90+6, 90+4, direction, "blue hour")
 }
-
-// TODO: not working correctly
-// func Rahukaalam(observer Observer, date time.Time, daytime bool) (time.Time, time.Time, error) {
-// 	// Calculate ruhakaalam times.
-
-// 	// Args:
-// 	//     observer Observer to calculate rahukaalam for
-// 	//     date:     Date to calculate for.
-// 	//     daytime:  If True calculate for the day time else calculate for the night time.
-// 	//     tzinfo:   Timezone to return times in. Default is UTC.
-
-// 	// Returns:
-// 	//     Tuple containing the start and end times for Rahukaalam.
-
-// 	// Raises:
-// 	//     ValueError: if the sun does not rise or does not set
-// 	//
-
-// 	start, err := Sunrise(observer, date)
-// 	if err != nil {
-// 		return time.Time{}, time.Time{}, err
-// 	}
-// 	end, err := Sunset(observer, date)
-// 	if err != nil {
-// 		return time.Time{}, time.Time{}, err
-// 	}
-
-// 	if !daytime {
-// 		start, err = Sunset(observer, date)
-// 		if err != nil {
-// 			return time.Time{}, time.Time{}, err
-// 		}
-// 		end, err = Sunrise(observer, date.Add(24*time.Hour))
-// 		if err != nil {
-// 			return time.Time{}, time.Time{}, err
-// 		}
-// 	}
-
-// 	octant_duration := end.Sub(start).Seconds() / 8
-// 	// octant_duration := datetime.timedelta((end - start).seconds / 8)
-
-// 	// Mo,Sa,Fr,We,Th,Tu,Su
-// 	octant_index := []int{1, 6, 4, 5, 3, 2, 7}
-
-// 	weekday := date.Weekday()
-
-// 	// convert to python weekday
-// 	if weekday == time.Sunday {
-// 		weekday = 6
-// 	} else {
-// 		weekday--
-// 	}
-
-// 	octant := octant_index[weekday]
-
-// 	// TODO: is seconds correct?
-// 	add := time.Duration(octant_duration*float64(octant)) * time.Second
-// 	start = start.Add(add)
-// 	end = start.Add(time.Duration(octant_duration))
-
-// 	return start.In(date.Location()), end.In(date.Location()), nil
-// }
