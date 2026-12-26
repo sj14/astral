@@ -4,17 +4,71 @@ import (
 	"errors"
 	"math"
 	"time"
-
-	"github.com/soniakeys/meeus/v3/coord"
-	"github.com/soniakeys/meeus/v3/moonposition"
-	"github.com/soniakeys/meeus/v3/nutation"
-	"github.com/soniakeys/meeus/v3/sidereal"
 )
 
 // MeanSiderealTime returns local mean sidereal time in degrees [0, 360).
 // Longitude is positive east of Greenwich. Use zero for Greenwich mean sidereal time.
 func MeanSiderealTime(at time.Time, longitude float64) float64 {
-	return properAngle(sidereal.Mean(JulianDay(at)).Angle().Deg() + longitude)
+	return meanSiderealTime(JulianDay(at), longitude)
+}
+
+// Meeus, Astronomical Algorithms, eq. 12.4.
+func meanSiderealTime(jd, longitude float64) float64 {
+	t := jday_to_jcentury(jd)
+	greenwich := 280.46061837 + 360.98564736629*(jd-2451545) + t*t*(0.000387933-t/38710000)
+	return properAngle(greenwich + longitude)
+}
+
+// lunarCoordinates returns geocentric ecliptic longitude and latitude in
+// radians and distance in km. t is measured in Julian centuries from J2000 TT.
+// The argument names follow Meeus, Astronomical Algorithms, chapter 47.
+func lunarCoordinates(t float64) (longitude, latitude, distance float64) {
+	t2 := t * t
+	t3 := t2 * t
+	t4 := t3 * t
+	l := radians(218.3164477 + 481267.88123421*t - 0.0015786*t2 + t3/538841 - t4/65194000)
+	d := radians(297.8501921 + 445267.1114034*t - 0.0018819*t2 + t3/545868 - t4/113065000)
+	m := radians(357.5291092 + 35999.0502909*t - 0.0001536*t2 + t3/24490000)
+	mp := radians(134.9633964 + 477198.8675055*t + 0.0087414*t2 + t3/69699 - t4/14712000)
+	f := radians(93.2720950 + 483202.0175233*t - 0.0036539*t2 - t3/3526000 + t4/863310000)
+
+	// Terms involving the Sun's mean anomaly M scale with E^|multiplier|.
+	e := 1 - t*(0.002516+0.0000074*t)
+	scale := func(multiplier float64) float64 {
+		switch math.Abs(multiplier) {
+		case 1:
+			return e
+		case 2:
+			return e * e
+		default:
+			return 1
+		}
+	}
+
+	var sumLon, sumLat, sumDist float64
+	for _, term := range lunarLongitudeTerms {
+		sin, cos := math.Sincos(term.d*d + term.m*m + term.mp*mp + term.f*f)
+		factor := scale(term.m)
+		sumLon += term.longitude * factor * sin
+		sumDist += term.distance * factor * cos
+	}
+	for _, term := range lunarLatitudeTerms {
+		angle := term.d*d + term.m*m + term.mp*mp + term.f*f
+		sumLat += term.latitude * scale(term.m) * math.Sin(angle)
+	}
+
+	// Additional perturbations from Venus, Jupiter and Earth's flattening.
+	a1 := radians(119.75 + 131.849*t)
+	a2 := radians(53.09 + 479264.290*t)
+	a3 := radians(313.45 + 481266.484*t)
+	sumLon += 3958*math.Sin(a1) + 1962*math.Sin(l-f) + 318*math.Sin(a2)
+	sumLat += -2235*math.Sin(l) + 382*math.Sin(a3) +
+		175*(math.Sin(a1-f)+math.Sin(a1+f)) + 127*math.Sin(l-mp) - 115*math.Sin(l+mp)
+
+	longitude = l + radians(sumLon/1e6)
+	latitude = radians(sumLat / 1e6)
+	distance = 385000.56 + sumDist/1000
+	return longitude, latitude, distance
 }
 
 type lunarPosition struct {
@@ -27,16 +81,22 @@ func moonPosition(observer Observer, at time.Time) lunarPosition {
 	// The lunar ephemeris uses terrestrial time. Approximate TT-UTC for modern dates.
 	const ttOffset = 69.184 / 86400
 	jde := jd + ttOffset
-	lon, lat, distance := moonposition.Position(jde)
-	sinOb, cosOb := nutation.MeanObliquity(jde).Sincos()
-	ra, dec := coord.EclToEq(lon, lat, sinOb, cosOb)
-	hourAngle := sidereal.Mean(jd).Rad() + radians(observer.Longitude) - ra.Rad()
+	t := jday_to_jcentury(jde)
+	lon, lat, distance := lunarCoordinates(t)
+
+	// Rotate from ecliptic to equatorial coordinates (Meeus, 13.3–13.4).
+	sinOb, cosOb := math.Sincos(radians(mean_obliquity_of_ecliptic(t)))
+	sinLon, cosLon := math.Sincos(lon)
+	sinBeta, cosBeta := math.Sincos(lat)
+	ra := math.Atan2(sinLon*cosOb-math.Tan(lat)*sinOb, cosLon)
+	dec := math.Asin(sinBeta*cosOb + cosBeta*sinOb*sinLon)
+	hourAngle := radians(meanSiderealTime(jd, observer.Longitude)) - ra
 
 	// Project the Earth-to-Moon vector onto the observer's east, north and
 	// up axes. Subtract the observer's radius to account for lunar parallax.
 	const earthRadius = 6378.14 // km
 	sinLat, cosLat := math.Sincos(radians(observer.Latitude))
-	sinDec, cosDec := dec.Sincos()
+	sinDec, cosDec := math.Sincos(dec)
 	sinHour, cosHour := math.Sincos(hourAngle)
 	east := -distance * cosDec * sinHour
 	north := distance * (cosLat*sinDec - sinLat*cosDec*cosHour)

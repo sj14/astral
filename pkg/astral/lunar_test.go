@@ -6,6 +6,14 @@ import (
 	"time"
 )
 
+func TestLunarCoordinates(t *testing.T) {
+	// Meeus, Astronomical Algorithms, example 47.a: 1992 April 12, 0h TT.
+	lon, lat, distance := lunarCoordinates(jday_to_jcentury(2448724.5))
+	almostEqualFloat(t, properAngle(degrees(lon)), 133.162655, 0.000001)
+	almostEqualFloat(t, degrees(lat), -3.229126, 0.000001)
+	almostEqualFloat(t, distance, 368409.7, 0.1)
+}
+
 func TestLunarEvents(t *testing.T) {
 	// US Naval Observatory, Complete Sun and Moon Data for One Day:
 	// https://aa.usno.navy.mil/data/RS_OneDay (rounded to minutes).
