@@ -8,7 +8,7 @@ import (
 )
 
 // Using 32 arc minutes as sun's apparent diameter
-const sunApperentRadius = 32.0 / (60.0 * 2.0)
+const horizonZenith = 90 + 32.0/(60.0*2.0)
 
 func degrees(rad float64) float64 {
 	return rad * (180 / math.Pi)
@@ -163,21 +163,32 @@ func eq_of_time(juliancentury float64) float64 {
 //	latitude: The latitude of the obersver
 //	declination: The declination of the sun
 //	zenith: The zenith angle of the sun
+//	correction: Adjustment for observer elevation and refraction in degrees
 //	direction: The direction of traversal of the sun
 //
 // Raises:
 //
 //	ValueError
-func hour_angle(latitude float64, declination float64, zenith float64, direction SunDirection) (float64, error) {
+func hour_angle(latitude, declination, zenith, correction float64, direction SunDirection) (float64, error) {
 	latitude_rad := radians(latitude)
 	declination_rad := radians(declination)
-	zenith_rad := radians(zenith)
+	zenith_rad := radians(zenith + correction)
 
 	h := (math.Cos(zenith_rad) - math.Sin(latitude_rad)*math.Sin(declination_rad)) / (math.Cos(latitude_rad) * math.Cos(declination_rad))
 
+	// h is the cosine of the hour angle. Outside [-1, 1], the required
+	// altitude is above the daily maximum or below the daily minimum.
+	if zenith == horizonZenith {
+		if h > 1 {
+			return 0, ErrAlwaysBelow
+		}
+		if h < -1 {
+			return 0, ErrAlwaysAbove
+		}
+	}
 	hourAngle := math.Acos(h)
 	if math.IsNaN(hourAngle) {
-		return 0, errNoHourAngle
+		return 0, ErrElevationNotReached
 	}
 	if direction == SunDirectionSetting {
 		hourAngle = -hourAngle
@@ -297,7 +308,7 @@ func calc_transit(observer Observer, date time.Time, zenith float64, direction S
 		jc := jday_to_jcentury(jd + adjustment)
 		solarDec := sun_declination(jc)
 
-		hourangle, err := hour_angle(latitude, solarDec, zenith+adjustment_for_elevation+adjustment_for_refraction, direction)
+		hourangle, err := hour_angle(latitude, solarDec, zenith, adjustment_for_elevation+adjustment_for_refraction, direction)
 		if err != nil {
 			return time.Time{}, err
 		}
@@ -343,10 +354,10 @@ func TimeAtElevation(observer Observer, elevation float64, date time.Time, direc
 
 	zenith := 90 - elevation
 	t, err := time_of_transit(observer, date, zenith, direction)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("sun never reaches an elevation of %v degrees at this location", elevation)
+	if errors.Is(err, ErrElevationNotReached) {
+		return time.Time{}, fmt.Errorf("%w: sun never reaches %v degrees", err, elevation)
 	}
-	return t, nil
+	return t, err
 }
 
 // Calculate solar noon time when the sun is at its highest point.
@@ -579,17 +590,21 @@ func Elevation(observer Observer, dateandtime time.Time, with_refraction bool) f
 //	Date and time at which dawn occurs.
 func Dawn(observer Observer, date time.Time, depression float64) (time.Time, error) {
 	t, err := time_of_transit_on_date(observer, date, 90.0+depression, SunDirectionRising, "dawn")
-	if errors.Is(err, errNoHourAngle) {
-		return t, fmt.Errorf("sun never reaches %v degrees below the horizon, at this location", depression)
+	if errors.Is(err, ErrElevationNotReached) {
+		return t, fmt.Errorf("%w: sun never reaches %v degrees below the horizon", err, depression)
 	}
 	return t, err
 }
 
 var (
+	// ErrAlwaysBelow means the sun stays below the apparent horizon.
 	ErrAlwaysBelow = errors.New("sun is always below the horizon on this day, at this location")
+	// ErrAlwaysAbove means the sun stays above the apparent horizon.
 	ErrAlwaysAbove = errors.New("sun is always above the horizon on this day, at this location")
 
-	errNoHourAngle = errors.New("not able to determine hour angle")
+	// ErrElevationNotReached means the sun does not cross a required elevation
+	// other than the apparent horizon. Use errors.Is to check for it.
+	ErrElevationNotReached = errors.New("unreachable solar elevation")
 )
 
 // sameCalendarDay reports whether t falls on the same calendar day as date,
@@ -637,20 +652,25 @@ func period_on_date(observer Observer, date time.Time, nightZenith, dayZenith fl
 	for _, days := range []int{0, -1, 1} {
 		solarDay := date.AddDate(0, 0, days)
 
-		night, err := calc_transit(observer, solarDay, nightZenith, direction, false)
-		if err == nil {
-			var day time.Time
-			day, err = calc_transit(observer, solarDay, dayZenith, direction, false)
-			if err == nil && sameCalendarDay(day, date) {
-				if direction == SunDirectionRising {
-					return night, day, nil
-				}
-				return day, night, nil
+		day, err := calc_transit(observer, solarDay, dayZenith, direction, false)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
 			}
+			continue
 		}
-		if firstErr == nil {
-			firstErr = err
+		if !sameCalendarDay(day, date) {
+			continue
 		}
+
+		night, err := calc_transit(observer, solarDay, nightZenith, direction, false)
+		if err != nil {
+			return time.Time{}, time.Time{}, err
+		}
+		if direction == SunDirectionRising {
+			return night, day, nil
+		}
+		return day, night, nil
 	}
 
 	if firstErr != nil {
@@ -670,17 +690,7 @@ func period_on_date(observer Observer, date time.Time, nightZenith, dayZenith fl
 //
 //	Date and time at which sunrise occurs.
 func Sunrise(observer Observer, date time.Time) (time.Time, error) {
-	t, err := time_of_transit_on_date(observer, date, 90.0+sunApperentRadius, SunDirectionRising, "sunrise")
-
-	if errors.Is(err, errNoHourAngle) {
-		z := Zenith(observer, Noon(observer, date), true)
-		if z > 90.0 {
-			return time.Time{}, ErrAlwaysBelow
-		}
-		return time.Time{}, ErrAlwaysAbove
-	}
-
-	return t, err
+	return time_of_transit_on_date(observer, date, horizonZenith, SunDirectionRising, "sunrise")
 }
 
 // Calculate sunset time.
@@ -705,16 +715,7 @@ func Sunrise(observer Observer, date time.Time) (time.Time, error) {
 //			date := today(tzinfo)
 //		}
 func Sunset(observer Observer, date time.Time) (time.Time, error) {
-	t, err := time_of_transit_on_date(observer, date, 90.0+sunApperentRadius, SunDirectionSetting, "sunset")
-	if errors.Is(err, errNoHourAngle) {
-		z := Zenith(observer, Noon(observer, date), true)
-		if z > 90.0 {
-			return time.Time{}, ErrAlwaysBelow
-		}
-		return time.Time{}, ErrAlwaysAbove
-	}
-	return t, err
-
+	return time_of_transit_on_date(observer, date, horizonZenith, SunDirectionSetting, "sunset")
 }
 
 // Calculate dusk time.
@@ -742,8 +743,8 @@ func Sunset(observer Observer, date time.Time) (time.Time, error) {
 //	}
 func Dusk(observer Observer, date time.Time, depression float64) (time.Time, error) {
 	t, err := time_of_transit_on_date(observer, date, 90.0+depression, SunDirectionSetting, "dusk")
-	if errors.Is(err, errNoHourAngle) {
-		return t, fmt.Errorf("sun never reaches %v degrees below the horizon, at this location", depression)
+	if errors.Is(err, ErrElevationNotReached) {
+		return t, fmt.Errorf("%w: sun never reaches %v degrees below the horizon", err, depression)
 	}
 	return t, err
 }
@@ -805,28 +806,15 @@ func Night(observer Observer, date time.Time) (time.Time, time.Time, error) {
 	return start, end, nil
 }
 
-// Returns the start and end times of Twilight
-// when the sun is traversing in the specified direction.
-// This method defines twilight as being between the time
-// when the sun is at -6 degrees and sunrise/sunset.
-// Args:
+// Twilight returns the interval between civil dawn and sunrise or between
+// sunset and civil dusk. Sunrise or sunset falls on the requested date in
+// date's location. The other endpoint may fall on an adjacent date.
 //
-//	observer:  Observer to calculate twilight for
-//	date:      Date for which to calculate the times.
-//
-//	direction: Determines whether the time is for the sun rising or setting.
-//	              Use ``astral.SunDirectionRising`` or ``astral.SunDirectionSetting``.
-//	tzinfo:    Timezone to return times in. Default is UTC.
-//
-// Returns:
-//
-//	A tuple of the date and time at which twilight starts and ends.
-//
-// Raises:
-//
-//	ValueError: if the sun does not rise or does not set
+// If the sun does not cross the horizon, Twilight returns ErrAlwaysBelow or
+// ErrAlwaysAbove. If it crosses the horizon but never reaches -6 degrees,
+// Twilight returns ErrElevationNotReached.
 func Twilight(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
-	return period_on_date(observer, date, 90+6, 90+sunApperentRadius, direction, "twilight")
+	return period_on_date(observer, date, 90+6, horizonZenith, direction, "twilight")
 }
 
 // Returns the start and end times of the Golden Hour

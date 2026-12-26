@@ -1,6 +1,7 @@
 package astral
 
 import (
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -274,6 +275,57 @@ func TestMidnight(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := Midnight(tt.args.observer, tt.args.date)
 			almostEqualTime(t, got, tt.want, 2*time.Second)
+		})
+	}
+}
+
+func TestSolarEventErrors(t *testing.T) {
+	tromso := Observer{Latitude: 69.6, Longitude: 18.8}
+	winter := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	summer := time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)
+
+	for _, tt := range []struct {
+		name      string
+		direction SunDirection
+		horizon   func(Observer, time.Time) (time.Time, error)
+		civil     func(Observer, time.Time, float64) (time.Time, error)
+	}{
+		{"rising", SunDirectionRising, Sunrise, Dawn},
+		{"setting", SunDirectionSetting, Sunset, Dusk},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			check := func(err, want error) {
+				t.Helper()
+				if !errors.Is(err, want) {
+					t.Errorf("got %v, want %v", err, want)
+				}
+			}
+
+			// Civil twilight occurs in winter, but the sun never rises.
+			_, err := tt.civil(tromso, winter, DepressionCivil)
+			check(err, nil)
+			_, err = tt.horizon(tromso, winter)
+			check(err, ErrAlwaysBelow)
+			_, _, err = Twilight(tromso, winter, tt.direction)
+			check(err, ErrAlwaysBelow)
+
+			_, err = tt.horizon(tromso, summer)
+			check(err, ErrAlwaysAbove)
+			_, _, err = Twilight(tromso, summer, tt.direction)
+			check(err, ErrAlwaysAbove)
+			_, err = tt.civil(tromso, summer, DepressionCivil)
+			check(err, ErrElevationNotReached)
+			_, err = TimeAtElevation(tromso, -6, summer, tt.direction)
+			check(err, ErrElevationNotReached)
+			_, _, err = GoldenHour(tromso, winter, tt.direction)
+			check(err, ErrElevationNotReached)
+			_, _, err = BlueHour(tromso, summer, tt.direction)
+			check(err, ErrElevationNotReached)
+
+			// In Oulu the sun sets but never reaches -6 degrees.
+			oulu := Observer{Latitude: 65.01, Longitude: 25.47}
+			_, _, err = Twilight(oulu, summer, tt.direction)
+			check(err, ErrElevationNotReached)
 		})
 	}
 }
