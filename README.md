@@ -73,7 +73,7 @@ Elevation	0
 
 Daylight	14h48m11s
 Night-Time	9h9m55s
-Moon Phase	Full Moon (17.611222222222224)
+Moon Phase	Waning Gibbous (17.96292234810768)
 
 Apr 30 03:39 (-17:32)   Dawn (Astronomical)
 Apr 30 04:39 (-16:32)   Dawn (Nautical)

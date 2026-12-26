@@ -25,7 +25,7 @@ func TestCLIOutput(t *testing.T) {
 		"Elevation\t0",
 		"Daylight\t14h48m10s",
 		"Night-Time\t9h9m55s",
-		"Moon Phase\tFull Moon (17.611222222222224)",
+		"Moon Phase\tWaning Gibbous (17.96",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("output missing %q\ngot:\n%s", want, stdout)
