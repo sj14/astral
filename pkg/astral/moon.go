@@ -1,20 +1,11 @@
 package astral
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"time"
 )
-
-func properAngle(value float64) float64 {
-	if value > 0.0 {
-		value /= 360.0
-		return (value - math.Floor(value)) * 360.0
-	}
-
-	tmp := math.Ceil(math.Abs(value / 360.0))
-	return value + tmp*360.0
-}
 
 // MoonPhase returns the approximate lunar phase at the given instant on a
 // cyclic scale from 0 to 28 (exclusive). New moon is 0, first quarter is 7,
@@ -51,4 +42,39 @@ func MoonPhaseDescription(x float64) (string, error) {
 	const width = 28.0 / float64(len(names))
 	index := int(math.Round(x / width))
 	return names[index%len(names)], nil
+}
+
+// MoonAzimuth returns the Moon's bearing in degrees clockwise from north.
+func MoonAzimuth(observer Observer, at time.Time) float64 {
+	return moonPosition(observer, at).azimuth
+}
+
+// MoonElevation returns the geometric elevation of the Moon's center in
+// degrees above the horizontal, without atmospheric refraction.
+func MoonElevation(observer Observer, at time.Time) float64 {
+	return moonPosition(observer, at).elevation
+}
+
+// MoonZenith returns the Moon's geometric zenith angle in degrees.
+func MoonZenith(observer Observer, at time.Time) float64 {
+	return 90 - MoonElevation(observer, at)
+}
+
+// ErrNoMoonrise and ErrNoMoonset indicate that the corresponding event
+// does not occur on the requested calendar date.
+var (
+	ErrNoMoonrise = errors.New("no moonrise on the specified date")
+	ErrNoMoonset  = errors.New("no moonset on the specified date")
+)
+
+// Moonrise returns the first time the Moon's upper limb rises above the
+// horizon on date in date's location, or ErrNoMoonrise.
+func Moonrise(observer Observer, date time.Time) (time.Time, error) {
+	return moonEvent(observer, date, true)
+}
+
+// Moonset returns the first time the Moon's upper limb sets below the
+// horizon on date in date's location, or ErrNoMoonset.
+func Moonset(observer Observer, date time.Time) (time.Time, error) {
+	return moonEvent(observer, date, false)
 }
