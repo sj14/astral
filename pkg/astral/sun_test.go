@@ -1,6 +1,7 @@
 package astral
 
 import (
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -278,6 +279,57 @@ func TestMidnight(t *testing.T) {
 	}
 }
 
+func TestSolarEventErrors(t *testing.T) {
+	tromso := Observer{Latitude: 69.6, Longitude: 18.8}
+	winter := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	summer := time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)
+
+	for _, tt := range []struct {
+		name      string
+		direction SunDirection
+		horizon   func(Observer, time.Time) (time.Time, error)
+		civil     func(Observer, time.Time, float64) (time.Time, error)
+	}{
+		{"rising", SunDirectionRising, Sunrise, Dawn},
+		{"setting", SunDirectionSetting, Sunset, Dusk},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			check := func(err, want error) {
+				t.Helper()
+				if !errors.Is(err, want) {
+					t.Errorf("got %v, want %v", err, want)
+				}
+			}
+
+			// Civil twilight occurs in winter, but the sun never rises.
+			_, err := tt.civil(tromso, winter, DepressionCivil)
+			check(err, nil)
+			_, err = tt.horizon(tromso, winter)
+			check(err, ErrAlwaysBelow)
+			_, _, err = Twilight(tromso, winter, tt.direction)
+			check(err, ErrAlwaysBelow)
+
+			_, err = tt.horizon(tromso, summer)
+			check(err, ErrAlwaysAbove)
+			_, _, err = Twilight(tromso, summer, tt.direction)
+			check(err, ErrAlwaysAbove)
+			_, err = tt.civil(tromso, summer, DepressionCivil)
+			check(err, ErrElevationNotReached)
+			_, err = TimeAtElevation(tromso, -6, summer, tt.direction)
+			check(err, ErrElevationNotReached)
+			_, _, err = GoldenHour(tromso, winter, tt.direction)
+			check(err, ErrElevationNotReached)
+			_, _, err = BlueHour(tromso, summer, tt.direction)
+			check(err, ErrElevationNotReached)
+
+			// In Oulu the sun sets but never reaches -6 degrees.
+			oulu := Observer{Latitude: 65.01, Longitude: 25.47}
+			_, _, err = Twilight(oulu, summer, tt.direction)
+			check(err, ErrElevationNotReached)
+		})
+	}
+}
+
 func TestTwilight(t *testing.T) {
 	type args struct {
 		observer  Observer
@@ -295,6 +347,12 @@ func TestTwilight(t *testing.T) {
 		{args: args{direction: SunDirectionRising, observer: london, date: time.Date(2019, 8, 29, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2019, 8, 29, 4, 32, 0, 0, time.UTC), wantEnd: time.Date(2019, 8, 29, 5, 7, 0, 0, time.UTC)},
 		// Setting
 		{args: args{direction: SunDirectionSetting, observer: london, date: time.Date(2019, 8, 29, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2019, 8, 29, 18, 54, 0, 0, time.UTC), wantEnd: time.Date(2019, 8, 29, 19, 30, 0, 0, time.UTC)},
+		// The solar day differs from the calendar day
+		{args: args{direction: SunDirectionRising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 3, 55, 12, 0, jst), wantEnd: time.Date(2026, 6, 21, 4, 25, 53, 0, jst)},
+		{args: args{direction: SunDirectionRising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 4, 56, 31, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 24, 0, 0, ist)},
+		{args: args{direction: SunDirectionSetting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 5, 15, 52, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 41, 13, 0, time.UTC)},
+		// Dusk is after midnight
+		{args: args{direction: SunDirectionSetting, observer: reykjavik, date: time.Date(2026, 5, 14, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 5, 14, 22, 33, 46, 0, time.UTC), wantEnd: time.Date(2026, 5, 15, 0, 18, 22, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -309,7 +367,15 @@ func TestTwilight(t *testing.T) {
 	}
 }
 
-var newDelhi = Observer{Latitude: 28.644800, Longitude: 77.216721}
+var (
+	newDelhi  = Observer{Latitude: 28.644800, Longitude: 77.216721}
+	tokyo     = Observer{Latitude: 35.68, Longitude: 139.69}
+	honolulu  = Observer{Latitude: 21.3, Longitude: -157.86}
+	reykjavik = Observer{Latitude: 64.15, Longitude: -21.94}
+
+	ist = time.FixedZone("IST", 5*60*60+30*60)
+	jst = time.FixedZone("JST", 9*60*60)
+)
 
 // TODO: FIXME
 // func TestRahukaalam(t *testing.T) {
@@ -547,6 +613,10 @@ func TestGoldenHour(t *testing.T) {
 	}{
 		{args: args{direction: SunDirectionRising, observer: newDelhi, date: time.Date(2015, 12, 1, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2015, 12, 1, 1, 10, 10, 0, time.UTC), wantEnd: time.Date(2015, 12, 1, 2, 0, 43, 0, time.UTC)},
 		{args: args{direction: SunDirectionSetting, observer: london, date: time.Date(2016, 5, 18, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 18, 19, 1, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 18, 20, 17, 0, 0, time.UTC)},
+		// The solar day differs from the calendar day
+		{args: args{direction: SunDirectionRising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 4, 6, 53, 0, jst), wantEnd: time.Date(2026, 6, 21, 5, 2, 46, 0, jst)},
+		{args: args{direction: SunDirectionRising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 5, 6, 55, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 57, 35, 0, ist)},
+		{args: args{direction: SunDirectionSetting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 4, 44, 33, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 31, 39, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -576,6 +646,10 @@ func TestBlueHour(t *testing.T) {
 	}{
 		{args: args{direction: SunDirectionRising, observer: london, date: time.Date(2016, 5, 19, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 19, 3, 19, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 19, 3, 36, 0, 0, time.UTC)},
 		{args: args{direction: SunDirectionSetting, observer: london, date: time.Date(2016, 5, 19, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2016, 5, 19, 20, 18, 0, 0, time.UTC), wantEnd: time.Date(2016, 5, 19, 20, 35, 0, 0, time.UTC)},
+		// The solar day differs from the calendar day
+		{args: args{direction: SunDirectionRising, observer: tokyo, date: time.Date(2026, 6, 21, 0, 0, 0, 0, jst)}, wantStart: time.Date(2026, 6, 21, 3, 55, 12, 0, jst), wantEnd: time.Date(2026, 6, 21, 4, 6, 53, 0, jst)},
+		{args: args{direction: SunDirectionRising, observer: newDelhi, date: time.Date(2026, 6, 21, 0, 0, 0, 0, ist)}, wantStart: time.Date(2026, 6, 21, 4, 56, 31, 0, ist), wantEnd: time.Date(2026, 6, 21, 5, 6, 55, 0, ist)},
+		{args: args{direction: SunDirectionSetting, observer: honolulu, date: time.Date(2026, 6, 21, 0, 0, 0, 0, time.UTC)}, wantStart: time.Date(2026, 6, 21, 5, 31, 39, 0, time.UTC), wantEnd: time.Date(2026, 6, 21, 5, 41, 13, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
