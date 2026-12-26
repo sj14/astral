@@ -18,6 +18,7 @@ func radians(deg float64) float64 {
 	return deg * (math.Pi / 180)
 }
 
+// SunDirection selects the rising or setting part of the solar day.
 type SunDirection int
 
 const (
@@ -25,16 +26,18 @@ const (
 	SunDirectionSetting SunDirection = -1
 )
 
+// Standard solar depressions in degrees below the horizon.
 const (
 	DepressionCivil        float64 = 6.0
 	DepressionNautical     float64 = 12.0
 	DepressionAstronomical float64 = 18.0
 )
 
+// Observer describes a geographical observation point.
 type Observer struct {
-	Latitude  float64
-	Longitude float64
-	Elevation float64
+	Latitude  float64 // Degrees north, negative south.
+	Longitude float64 // Degrees east, negative west.
+	Elevation float64 // Metres above sea level.
 }
 
 // Convert a floating point number of minutes to a time.Duration
@@ -43,23 +46,23 @@ func minutesToDuration(minutes float64) time.Duration {
 	return nanoseconds
 }
 
-// Calculate the geometric mean longitude of the sun//
+// Calculate the geometric mean longitude of the sun.
 func sunMeanLongitude(jc float64) float64 {
 	l0 := 280.46646 + jc*(36000.76983+0.0003032*jc)
 	return math.Mod(l0, 360)
 }
 
-// Calculate the geometric mean anomaly of the sun//
+// Calculate the geometric mean anomaly of the sun.
 func sunMeanAnomaly(jc float64) float64 {
 	return 357.52911 + jc*(35999.05029-0.0001537*jc)
 }
 
-// Calculate the eccentricity of Earth's orbit//
+// Calculate the eccentricity of Earth's orbit.
 func earthOrbitEccentricity(jc float64) float64 {
 	return 0.016708634 - jc*(0.000042037+0.0000001267*jc)
 }
 
-// Calculate the equation of the center of the sun//
+// Calculate the equation of the center of the sun.
 func sunEquationOfCenter(jc float64) float64 {
 	m := sunMeanAnomaly(jc)
 
@@ -72,7 +75,7 @@ func sunEquationOfCenter(jc float64) float64 {
 	return c
 }
 
-// Calculate the sun's true longitude//
+// Calculate the sun's true longitude.
 func sunTrueLongitude(jc float64) float64 {
 	l0 := sunMeanLongitude(jc)
 	c := sunEquationOfCenter(jc)
@@ -132,20 +135,7 @@ func equationOfTime(jc float64) float64 {
 	return degrees(equation) * 4.0
 }
 
-// Calculate the hour angle of the sun
-//
-// See https://en.wikipedia.org/wiki/Hour_angle#Solar_hour_angle
-// Args:
-//
-//	latitude: The latitude of the obersver
-//	declination: The declination of the sun
-//	zenith: The zenith angle of the sun
-//	correction: Adjustment for observer elevation and refraction in degrees
-//	direction: The direction of traversal of the sun
-//
-// Raises:
-//
-//	ValueError
+// hourAngle returns the signed hour angle in radians for a corrected zenith in degrees.
 func hourAngle(latitude, declination, zenith, correction float64, direction SunDirection) (float64, error) {
 	latitudeRad := radians(latitude)
 	declinationRad := radians(declination)
@@ -173,15 +163,7 @@ func hourAngle(latitude, declination, zenith, correction float64, direction SunD
 	return hourAngle, nil
 }
 
-// Calculate the extra degrees of depression that you can see round the earth
-// due to the increase in elevation.
-// Args:
-//
-//	elevation: Elevation above the earth in metres
-//
-// Returns:
-//
-//	A number of degrees to add to adjust for the elevation of the observer
+// horizonDip returns the depression of the visible horizon in degrees.
 func horizonDip(elevation float64) float64 {
 
 	if elevation <= 0 {
@@ -292,15 +274,7 @@ func TimeAtElevationWithRefraction(observer Observer, elevation float64, date ti
 	return t, err
 }
 
-// Calculate solar noon time when the sun is at its highest point.
-// Args:
-//
-//	observer: An observer viewing the sun at a specific, latitude, longitude and elevation
-//	date:     Date to calculate for. Default is today for the specified tzinfo.
-//
-// Returns:
-//
-//	Date and time at which noon occurs.
+// Noon returns solar noon for the supplied date.
 func Noon(observer Observer, date time.Time) time.Time {
 	jc := julianCentury(julianMidnight(date))
 	eqTime := equationOfTime(jc)
@@ -335,21 +309,7 @@ func Noon(observer Observer, date time.Time) time.Time {
 	return noon
 }
 
-// Calculate solar midnight time.
-// Note:
-//
-//	This calculates the solar midnight that is closest
-//	to 00:00:00 of the specified date i.e. it may return a time that is on
-//	the previous day.
-//
-// Args:
-//
-//	observer: An observer viewing the sun at a specific, latitude, longitude and elevation
-//	date:     Date to calculate for. Default is today for the specified tzinfo.
-//
-// Returns:
-//
-//	Date and time at which midnight occurs.
+// Midnight returns solar midnight near the start of date, possibly on the previous day.
 func Midnight(observer Observer, date time.Time) time.Time {
 	jd := julianMidnight(date) + 0.5 // noon
 	newt := julianCentury(jd + 0.5 + -observer.Longitude/360.0)
@@ -385,6 +345,7 @@ func Midnight(observer Observer, date time.Time) time.Time {
 	return time.Date(date.Year(), date.Month(), date.Day(), hour, minute, second, 0, time.UTC).In(date.Location())
 }
 
+// ZenithAndAzimuth returns the solar zenith and clockwise bearing from north in degrees.
 func ZenithAndAzimuth(observer Observer, at time.Time, withRefraction bool) (float64, float64) {
 	latitude := observer.Latitude
 
@@ -462,60 +423,24 @@ func ZenithAndAzimuth(observer Observer, at time.Time, withRefraction bool) (flo
 	return zenith, azimuth
 }
 
-// Calculate the zenith angle of the sun.
-// Args:
-//     observer:    Observer to calculate the solar zenith for
-//     at: The date and time for which to calculate the angle.
-//     withRefraction: If True adjust zenith to take refraction into account
-
-// Returns:
-//
-//	The zenith angle in degrees.
+// Zenith returns the solar zenith angle in degrees.
 func Zenith(observer Observer, at time.Time, withRefraction bool) float64 {
 	zenith, _ := ZenithAndAzimuth(observer, at, withRefraction)
 	return zenith
 }
 
-// Calculate the azimuth angle of the sun.
-// Args:
-//
-//	observer:    Observer to calculate the solar azimuth for
-//	at: The date and time for which to calculate the angle.
-//
-// Returns:
-//
-//	The azimuth angle in degrees clockwise from North.
+// Azimuth returns the solar bearing in degrees clockwise from north.
 func Azimuth(observer Observer, at time.Time) float64 {
 	_, azimuth := ZenithAndAzimuth(observer, at, true)
 	return azimuth
 }
 
-// Calculate the sun's angle of elevation.
-// Args:
-//
-//	observer:    Observer to calculate the solar elevation for
-//	at: The date and time for which to calculate the angle.
-//	withRefraction: If True adjust elevation to take refraction into account
-//
-// Returns:
-//
-//	The elevation angle in degrees above the horizon.
+// Elevation returns the solar angle in degrees above the horizontal.
 func Elevation(observer Observer, at time.Time, withRefraction bool) float64 {
 	return 90.0 - Zenith(observer, at, withRefraction)
 }
 
-// Calculate dawn time.
-// Args:
-//
-//	observer:   Observer to calculate dawn for
-//	date:       Date to calculate for.
-//	depression: Number of degrees below the horizon to use to calculate dawn.
-//	            Default is for Civil dawn i.e. 6.0
-//	tzinfo:     Timezone to return times in. Default is UTC.
-//
-// Returns:
-//
-//	Date and time at which dawn occurs.
+// Dawn returns the time the rising Sun reaches depression degrees below the horizon.
 func Dawn(observer Observer, date time.Time, depression float64) (time.Time, error) {
 	t, err := transitOnDate(observer, date, 90.0+depression, SunDirectionRising, "dawn", true)
 	if errors.Is(err, ErrElevationNotReached) {
@@ -607,68 +532,17 @@ func periodOnDate(observer Observer, date time.Time, nightZenith, dayZenith floa
 	return time.Time{}, time.Time{}, fmt.Errorf("unable to find a %s time on the date specified", event)
 }
 
-// Calculate sunrise time.
-// Args:
-//
-//	observer Observer to calculate sunrise for
-//	date:     Date to calculate for.
-//	tzinfo:   Timezone to return times in. Default is UTC.
-//
-// Returns:
-//
-//	Date and time at which sunrise occurs.
+// Sunrise returns sunrise on date, or ErrAlwaysAbove or ErrAlwaysBelow for polar conditions.
 func Sunrise(observer Observer, date time.Time) (time.Time, error) {
 	return transitOnDate(observer, date, horizonZenith, SunDirectionRising, "sunrise", true)
 }
 
-// Calculate sunset time.
-// Args:
-//
-//	observer Observer to calculate sunset for
-//	date:     Date to calculate for.
-//	tzinfo:   Timezone to return times in. Default is UTC.
-//
-// Returns:
-//
-//	Date and time at which sunset occurs.
-//
-// Raises:
-//
-//	    ValueError: if the sun does not reach the horizon
-//
-//		if isinstance(tzinfo, str) {
-//			tzinfo = pytz.timezone(tzinfo)
-//		}
-//		if date.IsZero() {
-//			date := today(tzinfo)
-//		}
+// Sunset returns sunset on date, or ErrAlwaysAbove or ErrAlwaysBelow for polar conditions.
 func Sunset(observer Observer, date time.Time) (time.Time, error) {
 	return transitOnDate(observer, date, horizonZenith, SunDirectionSetting, "sunset", true)
 }
 
-// Calculate dusk time.
-
-// Args:
-//     observer:   Observer to calculate dusk for
-//     date:       Date to calculate for.
-//     depression: Number of degrees below the horizon to use to calculate dusk.
-//                 Default is for Civil dusk i.e. 6.0
-//     tzinfo:     Timezone to return times in. Default is UTC.
-
-// Returns:
-//     Date and time at which dusk occurs.
-
-// Raises:
-//     ValueError: if dusk does not occur on the specified date
-//
-
-//	if isinstance(tzinfo, str) {
-//		tzinfo = pytz.timezone(tzinfo)
-//	}
-//
-//	if date.IsZero() {
-//		date := today(tzinfo)
-//	}
+// Dusk returns the time the setting Sun reaches depression degrees below the horizon.
 func Dusk(observer Observer, date time.Time, depression float64) (time.Time, error) {
 	t, err := transitOnDate(observer, date, 90.0+depression, SunDirectionSetting, "dusk", true)
 	if errors.Is(err, ErrElevationNotReached) {
@@ -677,20 +551,7 @@ func Dusk(observer Observer, date time.Time, depression float64) (time.Time, err
 	return t, err
 }
 
-// Calculate daylight start and end times.
-// Args:
-//
-//	observer Observer to calculate daylight for
-//	date:     Date to calculate for.
-//	tzinfo:   Timezone to return times in. Default is UTC.
-//
-// Returns:
-//
-//	A tuple of the date and time at which daylight starts and ends.
-//
-// Raises:
-//
-//	ValueError: if the sun does not rise or does not set
+// Daylight returns sunrise and sunset on date.
 func Daylight(observer Observer, date time.Time) (time.Time, time.Time, error) {
 	start, err := Sunrise(observer, date)
 	if err != nil {
@@ -703,24 +564,7 @@ func Daylight(observer Observer, date time.Time) (time.Time, time.Time, error) {
 	return start, end, nil
 }
 
-// Calculate night start and end times.
-// Night is calculated to be between astronomical dusk on the
-// date specified and astronomical dawn of the next day.
-// Args:
-//
-//	observer Observer to calculate night for
-//	date:     Date to calculate for. Default is today's date for the
-//	          specified tzinfo.
-//	tzinfo:   Timezone to return times in. Default is UTC.
-//
-// Returns:
-//
-//	A tuple of the date and time at which night starts and ends.
-//
-// Raises:
-//
-//	ValueError: if dawn does not occur on the specified date or
-//	            dusk on the following day
+// Night returns civil dusk on date and civil dawn the next day.
 func Night(observer Observer, date time.Time) (time.Time, time.Time, error) {
 	start, err := Dusk(observer, date, 6)
 	if err != nil {
@@ -745,51 +589,14 @@ func Twilight(observer Observer, date time.Time, direction SunDirection) (time.T
 	return periodOnDate(observer, date, 90+6, horizonZenith, direction, "twilight")
 }
 
-// Returns the start and end times of the Golden Hour
-// when the sun is traversing in the specified direction.
-// This method uses the definition from PhotoPills i.e. the
-// golden hour is when the sun is between 4 degrees below the horizon
-// and 6 degrees above.
-// Args:
-//
-//	observer:  Observer to calculate the golden hour for
-//	date:      Date for which to calculate the times.
-//
-//	direction: Determines whether the time is for the sun rising or setting.
-//	              Use ``SunDirectionRising`` or ``SunDirectionSetting``.
-//	tzinfo:    Timezone to return times in. Default is UTC.
-//
-// Returns:
-//
-//	A tuple of the date and time at which the Golden Hour starts and ends.
-//
-// Raises:
-//
-//	ValueError: if the sun does not transit the elevations -4 & +6 degrees
+// GoldenHour returns the interval between solar elevations of -4° and +6°.
+// The +6° crossing falls on date.
 func GoldenHour(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
 	return periodOnDate(observer, date, 90+4, 90-6, direction, "golden hour")
 }
 
-// Returns the start and end times of the Blue Hour
-// when the sun is traversing in the specified direction.
-
-// This method uses the definition from PhotoPills i.e. the
-// blue hour is when the sun is between 6 and 4 degrees below the horizon.
-
-// Args:
-//     observer:  Observer to calculate the blue hour for
-//     date:      Date for which to calculate the times.
-//
-//     direction: Determines whether the time is for the sun rising or setting.
-//                   Use ``SunDirectionRising`` or ``SunDirectionSetting``.
-//     tzinfo:    Timezone to return times in. Default is UTC.
-
-// Returns:
-//     A tuple of the date and time at which the Blue Hour starts and ends.
-
-// Raises:
-//
-//	ValueError: if the sun does not transit the elevations -4 & -6 degrees
+// BlueHour returns the interval between solar elevations of -6° and -4°.
+// The -4° crossing falls on date.
 func BlueHour(observer Observer, date time.Time, direction SunDirection) (time.Time, time.Time, error) {
 	return periodOnDate(observer, date, 90+6, 90+4, direction, "blue hour")
 }
