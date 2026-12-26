@@ -97,11 +97,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 	sunrise, sunriseErr := astral.Sunrise(observer, t)
 	addEvent(sunrise, sunriseErr, aurora.BgIndex(214, " "), "Sunrise              Twilight End")
 
-	sunriseNextDay, sunriseNextDayErr := astral.Sunrise(observer, t.AddDate(0, 0, 1))
-	if sunriseNextDayErr != nil {
-		fmt.Fprintln(stderr, sunriseNextDayErr)
-	}
-
 	noon := astral.Noon(observer, t)
 	addEvent(noon, nil, aurora.BgIndex(226, " "), "Noon")
 
@@ -141,21 +136,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Date/Time\t%v\n", t.Format(time.UnixDate))
 	fmt.Fprintf(stdout, "Latitude\t%v\nLongitude\t%v\nElevation\t%v\n", *latFlag, *longFlag, *elevationFlag)
 	fmt.Fprintln(stdout)
-	if sunriseErr != nil || sunsetErr != nil {
-		fmt.Fprintln(stdout, "Daylight\tn/a")
-	} else {
-		fmt.Fprintf(stdout, "Daylight\t%v\n", sunset.Sub(sunrise).Truncate(1*time.Second))
-	}
-	if sunsetErr != nil || sunriseNextDayErr != nil {
-		fmt.Fprintln(stdout, "Night-Time\tn/a")
-	} else {
-		fmt.Fprintf(stdout, "Night-Time\t%v\n", sunriseNextDay.Sub(sunset).Truncate(1*time.Second))
-	}
+	fmt.Fprintf(stdout, "Daylight\t%s\n", formatInterval(astral.Daylight(observer, t)))
+	fmt.Fprintf(stdout, "Night-Time\t%s\n", formatInterval(astral.SunsetToSunrise(observer, t)))
 	fmt.Fprintf(stdout, "Moon Phase\t%v (%v)\n", moonDesc, moonPhase)
 	fmt.Fprintln(stdout)
 	printEvents(stdout, events, t)
 
 	return 0
+}
+
+func formatInterval(start, end time.Time, err error) string {
+	if err != nil {
+		return "n/a"
+	}
+	return end.Sub(start).Truncate(time.Second).String()
 }
 
 const (

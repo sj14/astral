@@ -160,27 +160,33 @@ func Dusk(observer Observer, date time.Time, depression float64) (time.Time, err
 	return t, err
 }
 
-// Daylight returns sunrise and sunset on date.
+// Daylight returns sunrise on date and the following sunset.
 func Daylight(observer Observer, date time.Time) (time.Time, time.Time, error) {
-	start, err := Sunrise(observer, date)
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-	end, err := Sunset(observer, date)
-	if err != nil {
-		return time.Time{}, time.Time{}, err
-	}
-	return start, end, nil
+	return solarInterval(observer, date, Sunrise, Sunset)
 }
 
-// Night returns civil dusk on date and civil dawn the next day.
+// SunsetToSunrise returns sunset on date and the following sunrise.
+func SunsetToSunrise(observer Observer, date time.Time) (time.Time, time.Time, error) {
+	return solarInterval(observer, date, Sunset, Sunrise)
+}
+
+// Night returns civil dusk on date and the following civil dawn.
 func Night(observer Observer, date time.Time) (time.Time, time.Time, error) {
-	start, err := Dusk(observer, date, 6)
+	dusk := func(o Observer, d time.Time) (time.Time, error) { return Dusk(o, d, DepressionCivil) }
+	dawn := func(o Observer, d time.Time) (time.Time, error) { return Dawn(o, d, DepressionCivil) }
+	return solarInterval(observer, date, dusk, dawn)
+}
+
+func solarInterval(observer Observer, date time.Time, first, last func(Observer, time.Time) (time.Time, error)) (time.Time, time.Time, error) {
+	start, err := first(observer, date)
 	if err != nil {
 		return time.Time{}, time.Time{}, err
 	}
-	tomorrow := date.AddDate(0, 0, 1)
-	end, err := Dawn(observer, tomorrow, 6)
+	// The calendar day can begin during either daylight or darkness.
+	end, err := last(observer, date)
+	if err != nil || !end.After(start) {
+		end, err = last(observer, date.AddDate(0, 0, 1))
+	}
 	if err != nil {
 		return time.Time{}, time.Time{}, err
 	}
