@@ -111,9 +111,9 @@ Latitude	51.58
 Longitude	6.52
 Elevation	0
 
-Daylight	14h48m11s
+Daylight	14h48m10s
 Night-Time	9h9m55s
-Moon Phase	Waning Gibbous (17.96292234810768)
+Moon Phase	Waning Gibbous (17.96)
 
 Apr 30 03:39 (-17:32)   Dawn (Astronomical)
 Apr 30 04:39 (-16:32)   Dawn (Nautical)

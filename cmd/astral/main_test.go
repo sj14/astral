@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 )
 
 func runCLI(t *testing.T, args ...string) (stdout, stderr string, code int) {
@@ -25,7 +26,7 @@ func TestCLIOutput(t *testing.T) {
 		"Elevation\t0",
 		"Daylight\t14h48m10s",
 		"Night-Time\t9h9m55s",
-		"Moon Phase\tWaning Gibbous (17.96",
+		"Moon Phase\tWaning Gibbous (17.96)",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("output missing %q\ngot:\n%s", want, stdout)
@@ -91,6 +92,9 @@ func TestCLIOutputPolarDayOmitsSunriseSunset(t *testing.T) {
 		t.Fatalf("run returned exit code %d, stderr:\n%s", code, stderr)
 	}
 
+	if strings.Count(stderr, "Golden hour") != 2 {
+		t.Errorf("want one diagnostic per golden hour: %s", stderr)
+	}
 	if !strings.Contains(stdout, "Daylight\tn/a") {
 		t.Errorf("expected Daylight to be n/a, got:\n%s", stdout)
 	}
@@ -152,5 +156,15 @@ func TestCLIMissingMoonrise(t *testing.T) {
 	out, stderr, code := runCLI(t, "-lat", "51.48", "-long", "0", "-time", "2024-03-30T12:00:00Z")
 	if code != 0 || strings.Contains(out, "Moonrise") || !strings.Contains(out, "Moonset") || !strings.Contains(stderr, "no moonrise") {
 		t.Fatalf("exit %d: %s\n%s", code, out, stderr)
+	}
+}
+
+func TestFormatOffset(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		0: "+00:00", -time.Second: "-00:00", 25*time.Hour + 2*time.Minute: "+25:02", -61 * time.Minute: "-01:01",
+	} {
+		if got := formatOffset(d); got != want {
+			t.Errorf("formatOffset(%v) = %s, want %s", d, got, want)
+		}
 	}
 }
