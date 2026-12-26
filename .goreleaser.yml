@@ -8,7 +8,7 @@ before:
   hooks:
     - go mod download
 builds:
-  - main: ./cmd/astral/main.go
+  - main: ./cmd/astral
     env:
       - CGO_ENABLED=0
     goos:
