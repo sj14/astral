@@ -2,7 +2,7 @@
 
 ![Action](https://github.com/sj14/astral/workflows/Go/badge.svg)
 [![Go Report Card](https://goreportcard.com/badge/github.com/sj14/astral)](https://goreportcard.com/report/github.com/sj14/astral)
-[![Go Reference](https://pkg.go.dev/badge/github.com/sj14/astral/pkg/astral.svg)](https://pkg.go.dev/github.com/sj14/astral/pkg/astral)
+[![Go Reference](https://pkg.go.dev/badge/github.com/sj14/astral.svg)](https://pkg.go.dev/github.com/sj14/astral)
 
 Calculations for the position of the sun and moon.
 
@@ -20,7 +20,7 @@ import (
     "log"
     "time"
 
-    "github.com/sj14/astral/pkg/astral"
+    "github.com/sj14/astral"
 )
 
 func main() {
