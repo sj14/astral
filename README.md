@@ -50,6 +50,13 @@ The `astral` package provides the means to calculate the following times of the 
 * twilight
 * blue hour
 * golden hour
+* Rahukaalam
+
+`observer.Rahukaalam(date)` returns the `Interval` shown in the CLI.
+It divides daylight into eight equal parts and selects the 2nd, 7th, 5th,
+6th, 4th, 3rd or 8th part from Monday through Sunday respectively.
+`observer.NightRahukaalam(date)` applies the same rule from sunset to the
+following sunrise, using the weekday of sunset.
 
 To calculate multiple angles at the same instant, reuse the returned `Position`:
 
@@ -167,7 +174,9 @@ Apr 30 05:43 (-15:28)   Golden Hour Start                      Blue Hour End
 Apr 30 06:07 (-15:04)   Sunrise              Twilight End
 Apr 30 06:53 (-14:18)   Golden Hour End
 Apr 30 08:12 (-13:00)   Moonset
+Apr 30 11:40 (-09:31)   Rahukaalam Start
 Apr 30 13:31 (-07:41)   Noon
+Apr 30 13:31 (-07:40)   Rahukaalam End
 Apr 30 20:09 (-01:02)   Golden Hour Start
 Apr 30 20:55 (-00:16)   Sunset               Twilight Start
 ┈┈┈┈┈┈ 21:12 ┈┈┈┈┈┈┈┈   ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈

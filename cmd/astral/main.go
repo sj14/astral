@@ -141,6 +141,14 @@ func calculateEvents(observer astral.Observer, t time.Time, stderr io.Writer, co
 	sunrise, sunriseErr := observer.Sunrise(t)
 	addEvent(sunrise, sunriseErr, event{name: "Sunrise", color: colors.BgIndex(214, " "), twilight: "Twilight End"})
 
+	rahu, err := observer.Rahukaalam(t)
+	if err != nil {
+		fmt.Fprintf(stderr, "Rahukaalam: %v\n", err)
+	} else {
+		addEvent(rahu.Start, nil, event{name: "Rahukaalam Start", color: colors.BgIndex(99, " ")})
+		addEvent(rahu.End, nil, event{name: "Rahukaalam End", color: colors.BgIndex(99, " ")})
+	}
+
 	noon := observer.Noon(t)
 	addEvent(noon, nil, event{name: "Noon", color: colors.BgIndex(226, " ")})
 

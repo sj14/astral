@@ -148,6 +148,30 @@ func (observer Observer) SunsetToSunrise(date time.Time) (Interval, error) {
 	return solarInterval(date, observer.Sunset, observer.Sunrise)
 }
 
+// Rahukaalam returns the weekday-specific eighth of daylight on date.
+func (observer Observer) Rahukaalam(date time.Time) (Interval, error) {
+	return rahukaalam(observer.Daylight(date))
+}
+
+// NightRahukaalam uses the night beginning at sunset on date and the
+// weekday of that sunset, even when the selected eighth falls after midnight.
+func (observer Observer) NightRahukaalam(date time.Time) (Interval, error) {
+	return rahukaalam(observer.SunsetToSunrise(date))
+}
+
+func rahukaalam(span Interval, err error) (Interval, error) {
+	if err != nil {
+		return Interval{}, err
+	}
+	// Zero-based eighths in time.Weekday order, starting with Sunday.
+	index := [...]time.Duration{7, 1, 6, 4, 5, 3, 2}[span.Start.Weekday()]
+	duration := span.Duration()
+	return Interval{
+		Start: span.Start.Add(duration * index / 8),
+		End:   span.Start.Add(duration * (index + 1) / 8),
+	}, nil
+}
+
 // CivilNight returns civil dusk on date and the following civil dawn.
 func (observer Observer) CivilNight(date time.Time) (Interval, error) {
 	dusk := func(d time.Time) (time.Time, error) { return observer.Dusk(d, Civil) }

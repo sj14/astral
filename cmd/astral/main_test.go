@@ -42,7 +42,9 @@ func TestCLIOutput(t *testing.T) {
 		"Golden Hour Start",
 		"Sunrise",
 		"Golden Hour End",
+		"Rahukaalam Start",
 		"Noon",
+		"Rahukaalam End",
 		"Golden Hour Start",
 		"Sunset",
 		"Golden Hour End",
@@ -101,7 +103,7 @@ func TestCLIOutputPolarDayOmitsSunriseSunset(t *testing.T) {
 	if !strings.Contains(stdout, "Night-Time\tn/a") {
 		t.Errorf("expected Night-Time to be n/a, got:\n%s", stdout)
 	}
-	for _, unwanted := range []string{"Sunrise", "Sunset", "Dawn", "Dusk", "Golden Hour"} {
+	for _, unwanted := range []string{"Sunrise", "Sunset", "Dawn", "Dusk", "Golden Hour", "Rahukaalam"} {
 		if strings.Contains(stdout, unwanted) {
 			t.Errorf("expected %q to be omitted during polar day, got:\n%s", unwanted, stdout)
 		}

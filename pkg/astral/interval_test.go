@@ -5,6 +5,39 @@ import (
 	"time"
 )
 
+func TestRahukaalam(t *testing.T) {
+	delhi := Observer{Latitude: 28.61, Longitude: 77.21}
+	ist := time.FixedZone("IST", 5*3600+30*60)
+	monday := time.Date(2026, 6, 15, 0, 0, 0, 0, ist)
+	for day, part := range []int{2, 7, 5, 6, 4, 3, 8} {
+		date := monday.AddDate(0, 0, day)
+		for _, tc := range []struct {
+			name       string
+			span, rahu func(time.Time) (Interval, error)
+		}{
+			{"day", delhi.Daylight, delhi.Rahukaalam},
+			{"night", delhi.SunsetToSunrise, delhi.NightRahukaalam},
+		} {
+			span, err := tc.span(date)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := tc.rahu(date)
+			if err != nil {
+				t.Fatal(err)
+			}
+			eighth := span.Duration() / 8
+			want := span.Start.Add(time.Duration(part-1) * eighth)
+			if got.Start.Sub(want).Abs() >= 8*time.Nanosecond || (got.Duration()-eighth).Abs() > time.Nanosecond {
+				t.Errorf("%s %s: got %v, want part %d of %v", date.Weekday(), tc.name, got, part, span)
+			}
+			if part == 8 && !got.End.Equal(span.End) {
+				t.Errorf("%s: last eighth ends at %v, want %v", tc.name, got.End, span.End)
+			}
+		}
+	}
+}
+
 func TestSolarIntervals(t *testing.T) {
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {
