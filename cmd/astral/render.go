@@ -20,8 +20,18 @@ func useColor(w io.Writer) bool {
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
-func formatInterval(interval astral.Interval, err error) string {
-	if err != nil {
+func printReport(w io.Writer, r report) {
+	fmt.Fprintf(w, "Date/Time\t%v\n", r.at.Format(time.UnixDate))
+	fmt.Fprintf(w, "Latitude\t%v\nLongitude\t%v\nElevation\t%v\n\n", r.observer.Latitude, r.observer.Longitude, r.observer.Elevation)
+	fmt.Fprintf(w, "Daylight\t%s\n", formatInterval(r.daylight))
+	fmt.Fprintf(w, "Night-Time\t%s\n", formatInterval(r.night))
+	fmt.Fprintf(w, "Moon Phase\t%v (%.2f)\n\n", r.phase, float64(r.phase))
+	colors := aurora.New(aurora.WithColors(useColor(w)))
+	printEvents(w, r.events, r.at, colors)
+}
+
+func formatInterval(interval astral.Interval) string {
+	if interval == (astral.Interval{}) {
 		return "n/a"
 	}
 	return interval.Duration().Truncate(time.Second).String()
